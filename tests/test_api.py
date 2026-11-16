@@ -1,0 +1,240 @@
+import asyncio
+import os
+from collections.abc import AsyncIterator
+from datetime import date
+from uuid import uuid4
+
+import httpx
+import psycopg
+import pytest
+from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+from psycopg import sql
+from psycopg.conninfo import make_conninfo
+
+from stock_rag.api import create_app
+from stock_rag.database import Database, migrate
+from stock_rag.gemini import GenerationError
+from stock_rag.inference import LocalInference
+from stock_rag.models import AnswerDraft, CitationDraft, MessageInput, Preferences
+from stock_rag.retrieval import Evidence
+from stock_rag.settings import Settings
+
+ALICE = "alice-test-token-0000000000000000"
+BOB = "bob-test-token-000000000000000000"
+
+
+class ControlledGenerator:
+    def __init__(self) -> None:
+        self.seen_preferences: list[Preferences] = []
+        self.seen_history: list[list[dict[str, str]]] = []
+        self.fail = False
+        self.pause = False
+        self.entered = asyncio.Event()
+        self.release = asyncio.Event()
+        self.calls = 0
+
+    async def resolve(self, question: str, history: list[dict[str, str]]) -> str:
+        self.seen_history.append(history)
+        return question
+
+    async def answer(
+        self,
+        question: str,
+        evidence: list[Evidence],
+        preferences: Preferences,
+        repair: bool = False,
+    ) -> AnswerDraft:
+        self.calls += 1
+        self.seen_preferences.append(preferences)
+        self.entered.set()
+        if self.pause:
+            await self.release.wait()
+        if self.fail:
+            raise GenerationError("simulated quota failure")
+        return AnswerDraft(
+            status="answered",
+            answer=f"리포트 전망입니다. [{evidence[0].chunk_id}]",
+            citations=[CitationDraft(chunk_id=evidence[0].chunk_id, quote="영업이익 168조원")],
+        )
+
+
+async def fixed_retriever(query: str, message: MessageInput) -> list[Evidence]:
+    return [
+        Evidence(
+            chunk_id="source-chunk",
+            report_id="report-one",
+            title="실적 분석",
+            company_code="005930",
+            publisher="하나증권",
+            published_at=date(2026, 1, 30),
+            page=1,
+            source_url="https://www.hanaw.com/sample.pdf",
+            content="2026년 영업이익 168조원으로 전망한다.",
+        )
+    ]
+
+
+@pytest.fixture
+async def configured() -> AsyncIterator[Settings]:
+    dsn = os.environ.get("TEST_DATABASE_URL")
+    if not dsn:
+        pytest.skip("TEST_DATABASE_URL is required for real PostgreSQL API integration")
+    name = "api_test_" + uuid4().hex
+    async with await psycopg.AsyncConnection.connect(dsn, autocommit=True) as conn:
+        await conn.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(name)))
+    target = make_conninfo(dsn, options=f"-c search_path={name},public")
+    try:
+        await migrate(target)
+        async with AsyncPostgresSaver.from_conn_string(target) as saver:
+            await saver.setup()
+        yield Settings(database_url=target, auth_tokens={ALICE: "alice", BOB: "bob"})
+    finally:
+        async with await psycopg.AsyncConnection.connect(dsn, autocommit=True) as conn:
+            await conn.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(name)))
+
+
+async def client_for(
+    settings: Settings, generator: ControlledGenerator
+) -> AsyncIterator[httpx.AsyncClient]:
+    app = create_app(
+        settings, generator=generator, inference=LocalInference(settings), retriever=fixed_retriever
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app),
+            base_url="http://test",
+            headers={"Authorization": f"Bearer {ALICE}"},
+        ) as client:
+            yield client
+
+
+async def test_ownership_preferences_idempotency_and_restart(configured: Settings) -> None:
+    generator = ControlledGenerator()
+    thread = ""
+    async for client in client_for(configured, generator):
+        assert (await client.post("/threads", headers={"Authorization": ""})).status_code == 401
+        thread = (await client.post("/threads")).json()["id"]
+        path = f"/threads/{thread}"
+        for method in (client.get, client.delete):
+            assert (
+                await method(path, headers={"Authorization": f"Bearer {BOB}"})
+            ).status_code == 404
+        await client.put("/preferences", json={"length": "short", "level": "beginner"})
+        body = {"request_id": str(uuid4()), "question": "전망은?"}
+        first = await client.post(path + "/messages", json=body)
+        assert first.status_code == 200, first.text
+        assert first.json()["citations"][0]["page"] == 1
+        again = await client.post(path + "/messages", json=body)
+        assert again.json() == first.json()
+        assert generator.calls == 1
+        changed = {**body, "question": "다른 질문"}
+        assert (await client.post(path + "/messages", json=changed)).status_code == 409
+        bob_read = await client.get("/preferences", headers={"Authorization": f"Bearer {BOB}"})
+        assert bob_read.json() == {"length": "normal", "level": "standard"}
+    async for client in client_for(configured, generator):
+        history = (await client.get(f"/threads/{thread}")).json()["history"]
+        assert len(history) == 2
+        result = await client.post(
+            f"/threads/{thread}/messages",
+            json={"request_id": str(uuid4()), "question": "그 이유는?"},
+        )
+        assert result.status_code == 200
+        assert generator.seen_history[-1][0]["content"] == "전망은?"
+        assert generator.seen_preferences[-1] == Preferences(length="short", level="beginner")
+        await client.put("/preferences", json={"length": "detailed", "level": "standard"})
+        assert (await client.get("/preferences")).json()["length"] == "detailed"
+        await client.delete("/preferences")
+        assert (await client.get("/preferences")).json() == Preferences().model_dump()
+        await client.delete(f"/threads/{thread}")
+        assert (await client.get(f"/threads/{thread}")).status_code == 404
+        async with AsyncPostgresSaver.from_conn_string(configured.database_url) as saver:
+            assert await saver.aget_tuple({"configurable": {"thread_id": thread}}) is None
+
+
+async def test_concurrent_turn_rejected(configured: Settings) -> None:
+    generator = ControlledGenerator()
+    generator.pause = True
+    async for client in client_for(configured, generator):
+        thread = (await client.post("/threads")).json()["id"]
+        path = f"/threads/{thread}/messages"
+        first = asyncio.create_task(
+            client.post(path, json={"request_id": str(uuid4()), "question": "전망은?"})
+        )
+        await asyncio.wait_for(generator.entered.wait(), 5)
+        duplicate = await client.post(path, json={"request_id": str(uuid4()), "question": "다음"})
+        assert duplicate.status_code == 409
+        generator.release.set()
+        assert (await first).status_code == 200
+
+
+async def test_model_failure_is_service_error_and_recoverable(configured: Settings) -> None:
+    generator = ControlledGenerator()
+    generator.fail = True
+    async for client in client_for(configured, generator):
+        thread = (await client.post("/threads")).json()["id"]
+        request_id = uuid4()
+        body = {"request_id": str(request_id), "question": "전망은?"}
+        first = await client.post(f"/threads/{thread}/messages", json=body)
+        assert first.status_code == 503
+        assert first.json()["error"]["code"] == "DEPENDENCY_UNAVAILABLE"
+        assert (await client.post(f"/threads/{thread}/messages", json=body)).status_code == 409
+        db = Database(configured.database_url)
+        async with db.thread_lock(thread, "alice"):
+            assert (
+                await db.recover_request(thread, request_id, None) == "cleared_for_explicit_retry"
+            )
+        generator.fail = False
+        assert (await client.post(f"/threads/{thread}/messages", json=body)).status_code == 200
+
+
+async def test_unresolved_turn_blocks_new_request_ids(configured: Settings) -> None:
+    generator = ControlledGenerator()
+    generator.fail = True
+    async for client in client_for(configured, generator):
+        thread = (await client.post("/threads")).json()["id"]
+        first = await client.post(
+            f"/threads/{thread}/messages",
+            json={"request_id": str(uuid4()), "question": "실패할 질문"},
+        )
+        assert first.status_code == 503
+        generator.fail = False
+        new_turn = await client.post(
+            f"/threads/{thread}/messages", json={"request_id": str(uuid4()), "question": "새 질문"}
+        )
+        assert new_turn.status_code == 409
+        assert generator.calls == 1
+
+
+async def test_checkpoint_recovers_response_without_regenerating(
+    configured: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    generator = ControlledGenerator()
+    complete = Database.complete_request
+
+    async def unavailable(*args: object, **kwargs: object) -> None:
+        raise psycopg.OperationalError("injected result-store failure")
+
+    async for client in client_for(configured, generator):
+        thread = (await client.post("/threads")).json()["id"]
+        request = uuid4()
+        body = {"request_id": str(request), "question": "전망은?"}
+        monkeypatch.setattr(Database, "complete_request", unavailable)
+        assert (await client.post(f"/threads/{thread}/messages", json=body)).status_code == 503
+        monkeypatch.setattr(Database, "complete_request", complete)
+        next_body = {"request_id": str(uuid4()), "question": "그 이유는?"}
+        assert (await client.post(f"/threads/{thread}/messages", json=next_body)).status_code == 409
+        db = Database(configured.database_url)
+        async with db.thread_lock(thread, "alice"):
+            async with AsyncPostgresSaver.from_conn_string(configured.database_url) as saver:
+                checkpoint = await saver.aget_tuple({"configurable": {"thread_id": thread}})
+                assert checkpoint is not None
+                values = checkpoint.checkpoint["channel_values"]
+                assert values["completed_request"] == str(request)
+                assert await db.recover_request(thread, request, values["response"]) == (
+                    "completed_from_checkpoint"
+                )
+        replay = await client.post(f"/threads/{thread}/messages", json=body)
+        assert replay.status_code == 200
+        assert generator.calls == 1
+        assert (await client.post(f"/threads/{thread}/messages", json=next_body)).status_code == 200
+        assert generator.calls == 2
