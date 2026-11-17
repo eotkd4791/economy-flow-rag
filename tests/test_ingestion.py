@@ -1,4 +1,6 @@
+from datetime import date
 from pathlib import Path
+from typing import LiteralString, cast
 
 import pytest
 
@@ -32,7 +34,7 @@ def test_manifest_prevents_path_escape() -> None:
             title="회사 분석",
             company_code="005930",
             publisher="하나증권",
-            published_at="2026-01-30",
+            published_at=date(2026, 1, 30),
             source_url="https://www.hanaw.com/a.pdf",
             filename="../outside.pdf",
         )
@@ -127,7 +129,8 @@ async def test_ingestion_publishes_atomically_and_filters_before_ranking(tmp_pat
     model = Models()
     try:
         async with await psycopg.AsyncConnection.connect(dsn) as db:
-            await db.execute(Path("migrations/001_reports.sql").read_text())
+            migration: object = Path("migrations/001_reports.sql").read_text()
+            await db.execute(cast(LiteralString, migration))
         model.fails = True
         with pytest.raises(RuntimeError, match="embedding server"):
             await ingest_manifest(dsn, model, manifest, pdf_dir)
@@ -173,7 +176,7 @@ async def test_download_does_not_follow_redirect_outside_official_hosts(
         title="회사 분석",
         company_code="005930",
         publisher="하나증권",
-        published_at="2026-01-30",
+        published_at=date(2026, 1, 30),
         source_url="https://www.hanaw.com/allowed.pdf",
         filename="report.pdf",
     )

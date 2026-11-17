@@ -3,6 +3,7 @@ import math
 
 import httpx
 import pytest
+from pydantic import SecretStr
 
 from stock_rag.inference import (
     EMBEDDING_ALIAS,
@@ -137,7 +138,7 @@ async def test_auth_failure_is_not_retried():
         return httpx.Response(401)
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as client:
-        settings = Settings(local_model_api_key="local-secret")
+        settings = Settings(local_model_api_key=SecretStr("local-secret"))
         with pytest.raises(InferenceError):
             await LocalInference(settings, client=client).embed_query("질문")
     assert calls == 1

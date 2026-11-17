@@ -7,7 +7,7 @@ from typing import Protocol
 
 import psycopg
 from kiwipiepy import Kiwi
-from psycopg.rows import dict_row
+from psycopg.rows import DictRow, dict_row
 from pydantic import BaseModel
 
 
@@ -100,7 +100,9 @@ async def retrieve(
         c.id::text AS chunk_id, r.id::text AS report_id, r.title, r.company_code,
         r.publisher, r.published_at, c.page, r.source_url, c.content
     """
-    async with await psycopg.AsyncConnection.connect(dsn, row_factory=dict_row) as connection:
+    async with await psycopg.AsyncConnection[DictRow].connect(
+        dsn, row_factory=dict_row
+    ) as connection:
         await connection.execute("SET LOCAL statement_timeout = '10s'")
         vector_rows = await (
             await connection.execute(

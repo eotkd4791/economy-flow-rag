@@ -2,11 +2,11 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from hashlib import sha256
 from pathlib import Path
-from typing import Any
+from typing import Any, LiteralString, cast
 from uuid import UUID, uuid4
 
 import psycopg
-from psycopg.rows import dict_row
+from psycopg.rows import DictRow, dict_row
 from psycopg.types.json import Jsonb
 
 from stock_rag.models import MessageInput, Preferences
@@ -36,7 +36,8 @@ async def migrate(dsn: str) -> None:
                 )
                 if await found.fetchone():
                     continue
-                await connection.execute(path.read_text())
+                migration: object = path.read_text()
+                await connection.execute(cast(LiteralString, migration))
                 await connection.execute(
                     "INSERT INTO schema_migrations(name) VALUES (%s)", (path.name,)
                 )
@@ -80,7 +81,7 @@ class Database:
                 )
 
     async def preferences(self, user_id: str) -> Preferences:
-        async with await psycopg.AsyncConnection.connect(
+        async with await psycopg.AsyncConnection[DictRow].connect(
             self.dsn, row_factory=dict_row
         ) as connection:
             cursor = await connection.execute(
@@ -104,7 +105,7 @@ class Database:
 
     async def claim_request(self, thread_id: str, message: MessageInput) -> dict[str, Any] | None:
         payload_hash = sha256(message.model_dump_json().encode()).hexdigest()
-        async with await psycopg.AsyncConnection.connect(
+        async with await psycopg.AsyncConnection[DictRow].connect(
             self.dsn, row_factory=dict_row
         ) as connection:
             cursor = await connection.execute(

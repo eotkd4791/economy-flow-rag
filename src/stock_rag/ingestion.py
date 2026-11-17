@@ -12,7 +12,7 @@ from uuid import uuid4
 import httpx
 import pdfplumber
 import psycopg
-from psycopg.rows import dict_row
+from psycopg.rows import DictRow, dict_row
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from stock_rag.retrieval import Inference, processing_version, tokenize, vector_literal
@@ -131,6 +131,7 @@ def extract_chunks(path: Path, source: ReportSource) -> list[tuple[int, str]]:
 async def download_pdf(source: ReportSource, directory: Path) -> Path:
     directory.mkdir(parents=True, exist_ok=True)
     destination = directory / source.filename
+    content = b""
     if destination.exists():
         if destination.is_symlink() or destination.stat().st_size > MAX_PDF_BYTES:
             raise ValueError("Invalid cached PDF")
@@ -198,7 +199,9 @@ async def ingest_manifest(
         path = await download_pdf(source, pdf_dir)
         digest = hashlib.sha256(path.read_bytes()).hexdigest()
         version = processing_version(inference)
-        async with await psycopg.AsyncConnection.connect(dsn, row_factory=dict_row) as connection:
+        async with await psycopg.AsyncConnection[DictRow].connect(
+            dsn, row_factory=dict_row
+        ) as connection:
             existing = await (
                 await connection.execute(
                     "SELECT id::text FROM reports WHERE sha256 = %s AND processing_version = %s",
@@ -225,7 +228,9 @@ async def ingest_manifest(
             embeddings.extend(vector_literal(vector) for vector in vectors)
         search_texts = await asyncio.to_thread(build_search_texts, source.title, chunks)
         report_id = str(uuid4())
-        async with await psycopg.AsyncConnection.connect(dsn, row_factory=dict_row) as connection:
+        async with await psycopg.AsyncConnection[DictRow].connect(
+            dsn, row_factory=dict_row
+        ) as connection:
             inserted = await (
                 await connection.execute(
                     """INSERT INTO reports

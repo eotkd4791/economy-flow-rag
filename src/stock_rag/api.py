@@ -23,9 +23,9 @@ from stock_rag.database import ConflictError, Database, NotFoundError
 from stock_rag.gemini import Gemini, GenerationError, GenerationTimeout
 from stock_rag.inference import InferenceError, InferenceTimeout, LocalInference
 from stock_rag.models import Answer, MessageInput, Preferences
-from stock_rag.retrieval import retrieve
+from stock_rag.retrieval import Evidence, retrieve
 from stock_rag.settings import Settings, get_settings
-from stock_rag.workflow import Generator, Retriever, State, build_workflow
+from stock_rag.workflow import Generator, Retriever, State, TurnInput, build_workflow
 
 request_context: contextvars.ContextVar[str] = contextvars.ContextVar("request_id", default="-")
 logger = logging.getLogger("stock_rag")
@@ -55,7 +55,7 @@ class JsonFormatter(logging.Formatter):
 @dataclass
 class Runtime:
     db: Database
-    graph: CompiledStateGraph[State, None, State, State]
+    graph: CompiledStateGraph[State, None, TurnInput, State]
     saver: AsyncPostgresSaver
     inference: LocalInference
 
@@ -86,7 +86,7 @@ def create_app(
         if selected_generator is None:
             raise RuntimeError("Generation backend is missing")
 
-        async def search(query: str, message: MessageInput) -> list[Any]:
+        async def search(query: str, message: MessageInput) -> list[Evidence]:
             return await retrieve(
                 config.database_url,
                 local,
@@ -131,9 +131,6 @@ def create_app(
                 if hmac.compare_digest(token.encode(), expected.encode()):
                     return user_id
         raise AuthenticationError("Authentication required")
-
-    User = Annotated[str, Depends(user)]
-    Services = Annotated[Runtime, Depends(runtime)]
 
     @app.middleware("http")
     async def request_logging(
@@ -204,7 +201,7 @@ def create_app(
         return {"status": "ok"}
 
     @app.get("/health/ready")
-    async def ready(service: Services) -> Response:
+    async def ready(service: Annotated[Runtime, Depends(runtime)]) -> Response:
         try:
             async with asyncio.timeout(8):
                 async with await psycopg.AsyncConnection.connect(config.database_url) as connection:
@@ -216,17 +213,27 @@ def create_app(
         return JSONResponse({"status": "not_ready"}, status_code=503)
 
     @app.post("/threads", status_code=201)
-    async def create_thread(user_id: User, service: Services) -> dict[str, str]:
+    async def create_thread(
+        user_id: Annotated[str, Depends(user)], service: Annotated[Runtime, Depends(runtime)]
+    ) -> dict[str, str]:
         return {"id": await service.db.create_thread(user_id)}
 
     @app.get("/threads/{thread_id}")
-    async def get_thread(thread_id: UUID, user_id: User, service: Services) -> dict[str, Any]:
+    async def get_thread(
+        thread_id: UUID,
+        user_id: Annotated[str, Depends(user)],
+        service: Annotated[Runtime, Depends(runtime)],
+    ) -> dict[str, Any]:
         await service.db.owns(thread_id, user_id)
         snapshot = await service.graph.aget_state({"configurable": {"thread_id": str(thread_id)}})
         return {"id": str(thread_id), "history": snapshot.values.get("history", [])}
 
     @app.delete("/threads/{thread_id}", status_code=204)
-    async def delete_thread(thread_id: UUID, user_id: User, service: Services) -> Response:
+    async def delete_thread(
+        thread_id: UUID,
+        user_id: Annotated[str, Depends(user)],
+        service: Annotated[Runtime, Depends(runtime)],
+    ) -> Response:
         async with service.db.thread_lock(thread_id, user_id):
             await service.saver.adelete_thread(str(thread_id))
             await service.db.delete_thread(str(thread_id))
@@ -234,7 +241,10 @@ def create_app(
 
     @app.post("/threads/{thread_id}/messages", response_model=Answer)
     async def message(
-        thread_id: UUID, body: MessageInput, user_id: User, service: Services
+        thread_id: UUID,
+        body: MessageInput,
+        user_id: Annotated[str, Depends(user)],
+        service: Annotated[Runtime, Depends(runtime)],
     ) -> dict[str, Any]:
         identifier = str(thread_id)
         async with service.db.thread_lock(identifier, user_id):
@@ -259,17 +269,23 @@ def create_app(
                 raise GenerationTimeout("Turn deadline exceeded") from error
 
     @app.get("/preferences")
-    async def get_preferences(user_id: User, service: Services) -> Preferences:
+    async def get_preferences(
+        user_id: Annotated[str, Depends(user)], service: Annotated[Runtime, Depends(runtime)]
+    ) -> Preferences:
         return await service.db.preferences(user_id)
 
     @app.put("/preferences")
     async def put_preferences(
-        preference: Preferences, user_id: User, service: Services
+        preference: Preferences,
+        user_id: Annotated[str, Depends(user)],
+        service: Annotated[Runtime, Depends(runtime)],
     ) -> Preferences:
         return await service.db.save_preferences(user_id, preference)
 
     @app.delete("/preferences", status_code=204)
-    async def delete_preferences(user_id: User, service: Services) -> Response:
+    async def delete_preferences(
+        user_id: Annotated[str, Depends(user)], service: Annotated[Runtime, Depends(runtime)]
+    ) -> Response:
         await service.db.delete_preferences(user_id)
         return Response(status_code=204)
 

@@ -12,7 +12,14 @@ dependencies = [
 [project.scripts]
 stock-rag = "stock_rag.cli:app"
 [dependency-groups]
-dev = ["pytest>=8,<10", "pytest-asyncio>=1,<2", "ruff>=0.11,<1", "mypy>=1.15,<2", "build>=1,<2"]
+dev = [
+    "pytest>=8,<10",
+    "pytest-asyncio>=1,<2",
+    "ruff>=0.11,<1",
+    "mypy>=1.15,<2",
+    "build>=1,<2",
+    "basedpyright==1.40.2",
+]
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
@@ -34,3 +41,11 @@ packages = ["src/stock_rag"]
 
 [tool.hatch.build.targets.wheel.force-include]
 "migrations" = "stock_rag/migrations"
+
+[tool.basedpyright]
+pythonVersion = "3.12"
+venvPath = "."
+venv = ".venv"
+stubPath = "stubs"
+include = ["src", "tests", "scripts/smoke_live.py"]
+failOnWarnings = false

@@ -1,3 +1,4 @@
+from datetime import date
 from uuid import uuid4
 
 import pytest
@@ -12,8 +13,8 @@ def test_reversed_report_dates_rejected():
         MessageInput(
             request_id=uuid4(),
             question="실적은?",
-            published_from="2026-02-01",
-            published_to="2026-01-01",
+            published_from=date(2026, 2, 1),
+            published_to=date(2026, 1, 1),
         )
 
 

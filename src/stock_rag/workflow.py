@@ -2,7 +2,7 @@ import logging
 import re
 import time
 from collections.abc import Awaitable, Callable
-from typing import Any, Protocol, TypedDict
+from typing import Any, NotRequired, Protocol, TypedDict
 
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from langgraph.graph import END, START, StateGraph
@@ -28,11 +28,23 @@ class Generator(Protocol):
     ) -> AnswerDraft: ...
 
 
-class State(TypedDict, total=False):
+class TurnInput(TypedDict):
     question: str
-    query: str
     message: dict[str, Any]
     preferences: dict[str, str]
+    history: NotRequired[list[dict[str, str]]]
+
+
+class State(TurnInput):
+    query: str
+    evidence: list[dict[str, Any]]
+    draft: dict[str, Any]
+    response: dict[str, Any]
+    completed_request: NotRequired[str]
+
+
+class StateUpdate(TypedDict, total=False):
+    query: str
     evidence: list[dict[str, Any]]
     draft: dict[str, Any]
     response: dict[str, Any]
@@ -91,8 +103,8 @@ def validate_answer(draft: dict[str, Any], evidence: list[Evidence]) -> dict[str
 
 def build_workflow(
     generator: Generator, retriever: Retriever, checkpointer: AsyncPostgresSaver
-) -> CompiledStateGraph[State, None, State, State]:
-    async def resolve(state: State) -> State:
+) -> CompiledStateGraph[State, None, TurnInput, State]:
+    async def resolve(state: TurnInput) -> StateUpdate:
         started = time.monotonic()
         query = await generator.resolve(state["question"], state.get("history", []))
         logger.info(
@@ -101,7 +113,7 @@ def build_workflow(
         )
         return {"query": query, "evidence": [], "draft": {}, "response": {}}
 
-    async def retrieve(state: State) -> State:
+    async def retrieve(state: State) -> StateUpdate:
         started = time.monotonic()
         documents = await retriever(state["query"], MessageInput.model_validate(state["message"]))
         bounded: list[Evidence] = []
@@ -121,7 +133,7 @@ def build_workflow(
         )
         return {"evidence": [item.model_dump(mode="json") for item in bounded]}
 
-    async def generate(state: State) -> State:
+    async def generate(state: State) -> StateUpdate:
         documents = [Evidence.model_validate(item) for item in state["evidence"]]
         if not documents:
             return {"draft": {"status": "insufficient_evidence", "answer": "", "citations": []}}
@@ -130,7 +142,7 @@ def build_workflow(
         )
         return {"draft": draft.model_dump()}
 
-    async def validate(state: State) -> State:
+    async def validate(state: State) -> StateUpdate:
         documents = [Evidence.model_validate(item) for item in state["evidence"]]
         result = validate_answer(state["draft"], documents)
         if result is None:
@@ -139,7 +151,7 @@ def build_workflow(
             )
             result = validate_answer(repaired.model_dump(), documents)
         if result is None:
-            result = {"status": "insufficient_evidence", "answer": ABSTENTION, "citations": []}
+            result = dict[str, Any](status="insufficient_evidence", answer=ABSTENTION, citations=[])
         request_id = str(state["message"]["request_id"])
         result["request_id"] = request_id
         history = state.get("history", [])[-6:] + [
@@ -148,7 +160,7 @@ def build_workflow(
         ]
         return {"response": result, "history": history, "completed_request": request_id}
 
-    graph = StateGraph(State)
+    graph = StateGraph(State, input_schema=TurnInput)
     graph.add_node("resolve", resolve)
     graph.add_node("retrieve", retrieve)
     graph.add_node("generate", generate)
