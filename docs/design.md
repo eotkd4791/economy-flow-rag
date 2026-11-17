@@ -14,6 +14,9 @@ reports(id UUID, sha256, processing_version, title, company_code, publisher, pub
 threads(id UUID, user_id, created_at), preferences(user_id PK, length, level), message_requests(thread_id, request_id, payload_hash, status, response JSONB). 메시지 처리 중에는 전용 DB 연결의 session advisory lock으로 thread를 잠근다. 결과·checkpoint는 별도 commit 경계이므로 crash 후 outcome unknown을 완료 응답으로 꾸미지 않는다. 중복 pending은 409로 반환하고 명시적 recovery CLI가 해당 turn checkpoint를 확인한 뒤 정리한다.
 LangGraph AsyncPostgresSaver의 checkpoint는 thread별 history와 마지막 완료 request 정보를 저장한다. 메시지는 제한된 최근 대화만 prompt에 포함한다. 선호는 사용자가 API로 명시한 값만 보존하며 PDF나 모델이 수정하지 않는다. 과거 메시지는 질문 해석용이고 사실 근거는 매 turn 새로 검색한다.
 
+## API 코드 경계
+api.py는 create_app의 공개 진입점과 앱 조립을 소유한다. api_runtime.py는 Runtime·lifespan·runtime 의존성, api_http.py는 앱별 인증과 공통 로그·오류 정책, api_routes.py는 endpoint 등록과 기존 요청 실행 순서를 소유한다. 자세한 경계와 보존 계약은 [API 리팩터링 설계](refactor-api.md)와 [ADR 0002](adr/0002-api-responsibilities.md)에 있다.
+
 ## HTTP 계약
 POST /threads → id. GET/DELETE /threads/{id} → 소유권 확인 후 history 조회/삭제.
 POST /threads/{id}/messages: request_id(UUID), question(1..2000), company_code(optional), published_from/to(optional ISO date). 같은 request_id/같은 payload는 완료 응답 재사용, 다른 payload 또는 처리 중은 409.

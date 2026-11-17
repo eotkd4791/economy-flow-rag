@@ -108,7 +108,9 @@ uv run stock-rag ask '지금 삼성전자 실시간 주가는?' --company-code 0
 
 ## 40–50분: 대화 기억과 사용자 선호는 무엇이 다른가
 
-[API](../src/stock_rag/api.py)의 메시지 endpoint와 [워크플로](../src/stock_rag/workflow.py)의 `history`, `completed_request`, [DB](../src/stock_rag/database.py)의 `preferences`를 읽는다. 같은 thread에는 최근 대화 문맥이 있고, 사용자 선호는 thread 바깥에 있다. 새 대화를 시작하면 이전 thread의 질문은 이어지지 않지만 사용자가 명시한 설명 선호는 적용된다.
+HTTP 진입 흐름은 [앱 조립](../src/stock_rag/api.py) → [런타임 준비·종료](../src/stock_rag/api_runtime.py) → [인증·로그·오류](../src/stock_rag/api_http.py) → [라우트](../src/stock_rag/api_routes.py) 순서로 읽는다. 메시지의 실제 실행 순서를 볼 때는 라우트의 `message`부터 workflow로 들어간다.
+
+[라우트](../src/stock_rag/api_routes.py)의 메시지 endpoint와 [워크플로](../src/stock_rag/workflow.py)의 `history`, `completed_request`, [DB](../src/stock_rag/database.py)의 `preferences`를 읽는다. 같은 thread에는 최근 대화 문맥이 있고, 사용자 선호는 thread 바깥에 있다. 새 대화를 시작하면 이전 thread의 질문은 이어지지 않지만 사용자가 명시한 설명 선호는 적용된다.
 
 ```bash
 REQUEST_ID=$(python3 -c 'from uuid import uuid4; print(uuid4())')
@@ -135,7 +137,7 @@ curl --fail-with-body -sS -X DELETE http://127.0.0.1:8000/preferences \
 
 ## 50–60분: 실패를 분류하고 평가 결과를 읽기
 
-[DB](../src/stock_rag/database.py)의 `thread_lock`, `claim_request`, `recover_request`와 [API](../src/stock_rag/api.py)의 오류 handler를 읽는다. 인증 사용자는 서버의 token 매핑으로 결정한다. `thread_id`를 아는 것은 접근 권한이 아니다. 다른 사용자의 토큰으로 같은 thread를 조회하면 404, 토큰 없이 조회하면 401이어야 한다.
+[DB](../src/stock_rag/database.py)의 `thread_lock`, `claim_request`, `recover_request`와 [HTTP 정책](../src/stock_rag/api_http.py)의 오류 handler를 읽는다. 인증 사용자는 서버의 token 매핑으로 결정한다. `thread_id`를 아는 것은 접근 권한이 아니다. 다른 사용자의 토큰으로 같은 thread를 조회하면 404, 토큰 없이 조회하면 401이어야 한다.
 
 같은 `request_id`와 payload를 다시 보내면 완료된 응답을 재사용한다. 같은 ID로 질문을 바꾸면 409다. 같은 thread의 동시 실행도 409다. 체크포인트와 요청 결과가 다른 transaction 경계이므로 프로세스가 중간에 죽으면 결과 미확정 상태가 남을 수 있다. 실패 후 새 ID를 무작정 발급하기 전에 상태를 확인한다.
 
