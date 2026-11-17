@@ -1,34 +1,19 @@
 import asyncio
-import logging
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
-from dataclasses import dataclass
-from typing import Annotated, Any, cast
+from typing import Annotated, Any
 from uuid import UUID
 
 import psycopg
-from fastapi import Depends, FastAPI, Request
+from fastapi import Depends, FastAPI
 from fastapi.responses import JSONResponse
-from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
-from langgraph.graph.state import CompiledStateGraph
 from starlette.responses import Response
 
-from stock_rag.api_http import JsonFormatter, authentication_dependency, logger, register_http
-from stock_rag.database import Database
-from stock_rag.gemini import Gemini, GenerationTimeout
+from stock_rag.api_http import authentication_dependency, register_http
+from stock_rag.api_runtime import Runtime, create_lifespan, runtime
+from stock_rag.gemini import GenerationTimeout
 from stock_rag.inference import InferenceError, LocalInference
 from stock_rag.models import Answer, MessageInput, Preferences
-from stock_rag.retrieval import Evidence, retrieve
 from stock_rag.settings import Settings, get_settings
-from stock_rag.workflow import Generator, Retriever, State, TurnInput, build_workflow
-
-
-@dataclass
-class Runtime:
-    db: Database
-    graph: CompiledStateGraph[State, None, TurnInput, State]
-    saver: AsyncPostgresSaver
-    inference: LocalInference
+from stock_rag.workflow import Generator, Retriever
 
 
 def create_app(
@@ -39,56 +24,14 @@ def create_app(
 ) -> FastAPI:
     config = settings or get_settings()
 
-    @asynccontextmanager
-    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        if not config.auth_tokens:
-            raise RuntimeError("Configure AUTH_TOKENS before starting the API")
-        handler = logging.StreamHandler()
-        handler.setFormatter(JsonFormatter())
-        logger.addHandler(handler)
-        logger.setLevel(logging.INFO)
-        local = inference or LocalInference(config)
-        gemini = None if generator else Gemini(config)
-        selected_generator = generator or gemini
-        if selected_generator is None:
-            raise RuntimeError("Generation backend is missing")
-
-        async def search(query: str, message: MessageInput) -> list[Evidence]:
-            return await retrieve(
-                config.database_url,
-                local,
-                query,
-                message.company_code,
-                message.published_from,
-                message.published_to,
-            )
-
-        try:
-            async with AsyncPostgresSaver.from_conn_string(config.database_url) as saver:
-                app.state.runtime = Runtime(
-                    Database(config.database_url),
-                    build_workflow(selected_generator, retriever or search, saver),
-                    saver,
-                    local,
-                )
-                yield
-        finally:
-            await local.aclose()
-            if gemini:
-                await gemini.aclose()
-            logger.removeHandler(handler)
-
     app = FastAPI(
         title="Stock Report RAG",
         version="0.1.0",
-        lifespan=lifespan,
+        lifespan=create_lifespan(config, generator, inference, retriever),
         docs_url=None,
         redoc_url=None,
         openapi_url=None,
     )
-
-    def runtime(request: Request) -> Runtime:
-        return cast(Runtime, request.app.state.runtime)
 
     user = authentication_dependency(config)
 
