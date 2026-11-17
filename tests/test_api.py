@@ -1,8 +1,10 @@
 import asyncio
+import json
 import os
 from collections.abc import AsyncIterator
 from datetime import date
-from uuid import uuid4
+from pathlib import Path
+from uuid import UUID, uuid4
 
 import httpx
 import psycopg
@@ -14,7 +16,7 @@ from psycopg.conninfo import make_conninfo
 from stock_rag.api import create_app
 from stock_rag.database import Database, migrate
 from stock_rag.gemini import GenerationError
-from stock_rag.inference import LocalInference
+from stock_rag.inference import InferenceTimeout, LocalInference
 from stock_rag.models import AnswerDraft, CitationDraft, MessageInput, Preferences
 from stock_rag.retrieval import Evidence
 from stock_rag.settings import Settings
@@ -238,3 +240,168 @@ async def test_checkpoint_recovers_response_without_regenerating(
         assert generator.calls == 1
         assert (await client.post(f"/threads/{thread}/messages", json=next_body)).status_code == 200
         assert generator.calls == 2
+
+
+def test_openapi_matches_published_contract() -> None:
+    expected = json.loads((Path(__file__).parents[1] / "docs/openapi.json").read_text())
+    assert create_app(Settings()).openapi() == expected
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "authorization", "body", "status", "code", "message"),
+    [
+        ("POST", "/threads", "", None, 401, "UNAUTHORIZED", "Authentication required"),
+        (
+            "POST",
+            "/threads",
+            f"Basic {ALICE}",
+            None,
+            401,
+            "UNAUTHORIZED",
+            "Authentication required",
+        ),
+        (
+            "GET",
+            "/threads/not-a-uuid",
+            f"Bearer {ALICE}",
+            None,
+            422,
+            "INVALID_INPUT",
+            "Request validation failed",
+        ),
+        (
+            "PUT",
+            "/preferences",
+            f"Bearer {ALICE}",
+            {"length": "unsupported"},
+            422,
+            "INVALID_INPUT",
+            "Request validation failed",
+        ),
+        (
+            "GET",
+            "/threads/00000000-0000-0000-0000-000000000001",
+            f"Bearer {ALICE}",
+            None,
+            404,
+            "NOT_FOUND",
+            "Thread not found",
+        ),
+        (
+            "GET",
+            "/unknown",
+            "",
+            None,
+            404,
+            "HTTP_ERROR",
+            "Request could not be completed",
+        ),
+    ],
+)
+async def test_http_errors_include_matching_request_id(
+    configured: Settings,
+    method: str,
+    path: str,
+    authorization: str,
+    body: dict[str, str] | None,
+    status: int,
+    code: str,
+    message: str,
+) -> None:
+    async for client in client_for(configured, ControlledGenerator()):
+        response = await client.request(
+            method, path, headers={"Authorization": authorization}, json=body
+        )
+        assert response.status_code == status
+        request_id = response.headers["X-Request-ID"]
+        assert str(UUID(request_id)) == request_id
+        assert response.json() == {
+            "error": {"code": code, "message": message},
+            "request_id": request_id,
+        }
+
+
+async def test_health_is_anonymous_and_tracks_inference_readiness(
+    configured: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    available = True
+
+    async def health(self: LocalInference) -> bool:
+        return available
+
+    monkeypatch.setattr(LocalInference, "health", health)
+    async for client in client_for(configured, ControlledGenerator()):
+        live = await client.get("/health/live", headers={"Authorization": ""})
+        assert live.status_code == 200
+        assert live.json() == {"status": "ok"}
+        ready = await client.get("/health/ready", headers={"Authorization": ""})
+        assert ready.status_code == 200
+        assert ready.json() == {"status": "ready"}
+        available = False
+        unavailable = await client.get("/health/ready", headers={"Authorization": ""})
+        assert unavailable.status_code == 503
+        assert unavailable.json() == {"status": "not_ready"}
+
+
+async def test_app_auth_is_isolated_and_inference_closes_on_shutdown(configured: Settings) -> None:
+    alice_settings = configured.model_copy(update={"auth_tokens": {ALICE: "alice"}})
+    bob_settings = configured.model_copy(update={"auth_tokens": {BOB: "bob"}})
+    alice_inference = LocalInference(alice_settings)
+    bob_inference = LocalInference(bob_settings)
+    alice_app = create_app(alice_settings, ControlledGenerator(), alice_inference, fixed_retriever)
+    bob_app = create_app(bob_settings, ControlledGenerator(), bob_inference, fixed_retriever)
+    async with alice_app.router.lifespan_context(alice_app):
+        async with bob_app.router.lifespan_context(bob_app):
+            async with (
+                httpx.AsyncClient(
+                    transport=httpx.ASGITransport(app=alice_app), base_url="http://alice"
+                ) as alice_client,
+                httpx.AsyncClient(
+                    transport=httpx.ASGITransport(app=bob_app), base_url="http://bob"
+                ) as bob_client,
+            ):
+                for client, accepted, rejected in (
+                    (alice_client, ALICE, BOB),
+                    (bob_client, BOB, ALICE),
+                ):
+                    assert (
+                        await client.post(
+                            "/threads", headers={"Authorization": f"bEaReR {accepted}"}
+                        )
+                    ).status_code == 201
+                    assert (
+                        await client.post(
+                            "/threads", headers={"Authorization": f"Bearer {rejected}"}
+                        )
+                    ).status_code == 401
+            assert not alice_inference.client.is_closed
+            assert not bob_inference.client.is_closed
+        assert bob_inference.client.is_closed
+        assert not alice_inference.client.is_closed
+    assert alice_inference.client.is_closed
+
+
+async def test_inference_timeout_has_sanitized_gateway_error(configured: Settings) -> None:
+    async def unavailable(query: str, message: MessageInput) -> list[Evidence]:
+        raise InferenceTimeout("private dependency details")
+
+    app = create_app(configured, ControlledGenerator(), LocalInference(configured), unavailable)
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app),
+            base_url="http://test",
+            headers={"Authorization": f"Bearer {ALICE}"},
+        ) as client:
+            thread = (await client.post("/threads")).json()["id"]
+            response = await client.post(
+                f"/threads/{thread}/messages",
+                json={"request_id": str(uuid4()), "question": "전망은?"},
+            )
+            assert response.status_code == 504
+            assert response.json() == {
+                "error": {
+                    "code": "DEPENDENCY_UNAVAILABLE",
+                    "message": "Model service is unavailable",
+                },
+                "request_id": response.headers["X-Request-ID"],
+            }
