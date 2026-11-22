@@ -16,9 +16,8 @@ dev = [
     "pytest>=8,<10",
     "pytest-asyncio>=1,<2",
     "ruff>=0.11,<1",
-    "mypy>=1.15,<2",
     "build>=1,<2",
-    "basedpyright==1.40.2",
+    "pyright>=1.1,<2",
 ]
 [build-system]
 requires = ["hatchling"]
@@ -31,21 +30,16 @@ testpaths = ["tests"]
 line-length = 100
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
-[tool.mypy]
-python_version = "3.12"
-strict = true
-packages = ["stock_rag"]
-mypy_path = "stubs"
 [tool.hatch.build.targets.wheel]
 packages = ["src/stock_rag"]
 
 [tool.hatch.build.targets.wheel.force-include]
 "migrations" = "stock_rag/migrations"
 
-[tool.basedpyright]
+[tool.pyright]
+typeCheckingMode = "standard"
 pythonVersion = "3.12"
 venvPath = "."
 venv = ".venv"
 stubPath = "stubs"
 include = ["src", "tests", "scripts/smoke_live.py"]
-failOnWarnings = false

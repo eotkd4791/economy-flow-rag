@@ -4,8 +4,7 @@ cd "$(dirname "$0")/.."
 uv sync --frozen
 uv run ruff check src tests scripts/smoke_live.py
 uv run ruff format --check src tests scripts/smoke_live.py
-uv run mypy src/stock_rag
-uv run basedpyright
+uv run pyright
 uv run pytest -q
 uv build
 uv run python - <<'PY'

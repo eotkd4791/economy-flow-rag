@@ -108,7 +108,7 @@ uv run stock-rag evaluate --output data/evaluation-results-retrieval.json
 uv run stock-rag evaluate --live --maximum 1 --output data/evaluation-results-live-smoke.json
 ```
 
-`check.sh`는 lint·format·strict mypy·basedpyright·pytest·패키지 빌드와 migration 포함 여부를 검사한다. DB 테스트는 무작위 schema에서 실행하고 끝에 그 schema만 제거한다. `TEST_DATABASE_URL`이 없으면 DB 테스트가 skip되므로 전체 검증으로 간주하지 않는다. 테스트의 대체 생성 응답은 실호출 품질 증거가 아니다.
+`check.sh`는 Ruff lint·format·Pyright 타입 검사·pytest·패키지 빌드와 migration 포함 여부를 검사한다. DB 테스트는 무작위 schema에서 실행하고 끝에 그 schema만 제거한다. `TEST_DATABASE_URL`이 없으면 DB 테스트가 skip되므로 전체 검증으로 간주하지 않는다. 테스트의 대체 생성 응답은 실호출 품질 증거가 아니다.
 
 기본 `evaluate`는 로컬 검색만 평가한다. `--live`만 Gemini 생성도 호출한다. 전체 live 평가에는 `--maximum`을 생략한다. 평가 JSON은 질문·기대 원문 페이지·확인할 사실·보류·문서 내 지시 공격 사례 19개를 포함한다. 지표는 관련 원문 페이지 기준 Recall@5·MRR이며, 발췌와 숫자·단위·전망 여부는 원본과 함께 사람이 판독한다. 자동 출처 검사 통과가 모든 문장의 사실적 정당성을 보증하지 않는다. 부분 실행 결과는 `complete:false`이며 서비스 오류를 근거 부족 답변으로 바꾸지 않는다.
 
