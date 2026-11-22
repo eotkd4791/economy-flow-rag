@@ -3,6 +3,8 @@
 ## 문제와 완료 기준
 mypy strict는 통과하지만 실제 Neovim basedpyright 1.40.2에서 오류가 발생한다. 명시적 프로젝트 Python으로 재현되므로 LSP 재설치가 아닌 코드 타입 표현과 검사 설정을 고친다.
 
+`stubs/stock_rag/*.pyi`는 프로젝트의 `src/stock_rag/*.py` 구현을 다시 선언해 타입 검사에서 구현을 가린다. 자체 패키지는 구현 소스만 타입의 기준으로 사용하고, 제삼자 라이브러리의 보완 stub은 `stubs/`에 유지한다.
+
 - API 계약·SQL 동작·checkpoint 저장 형태·재시도 동작을 유지한다.
 - FastAPI 의존성을 정적 검사 가능한 Annotated로 표현한다.
 - psycopg 행 타입과 프로젝트 소유 migration SQL의 신뢰 경계를 명시한다.
