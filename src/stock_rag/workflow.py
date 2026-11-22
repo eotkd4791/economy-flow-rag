@@ -1,90 +1,28 @@
 import logging
-import re
 import time
-from typing import Any, NotRequired, TypedDict
 
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
-from pydantic import ValidationError
 
+from stock_rag.answer_validation import ABSTENTION as ABSTENTION
+from stock_rag.answer_validation import normalize as normalize
+from stock_rag.answer_validation import validate_answer as validate_answer
 from stock_rag.domain import Evidence, HistoryMessage
 from stock_rag.interfaces import Generator as Generator
 from stock_rag.interfaces import Retriever as Retriever
-from stock_rag.models import AnswerDraft, MessageInput, Preferences
+from stock_rag.models import MessageInput, Preferences
+from stock_rag.workflow_state import (
+    AnswerPayload,
+    ValidatedAnswer,
+    serialize_draft,
+    serialize_evidence,
+)
+from stock_rag.workflow_state import State as State
+from stock_rag.workflow_state import StateUpdate as StateUpdate
+from stock_rag.workflow_state import TurnInput as TurnInput
 
 logger = logging.getLogger(__name__)
-ABSTENTION = "수집된 리포트에서 질문에 답할 충분한 근거를 확인하지 못했습니다."
-
-
-class TurnInput(TypedDict):
-    question: str
-    message: dict[str, Any]
-    preferences: dict[str, str]
-    history: NotRequired[list[HistoryMessage]]
-
-
-class State(TurnInput):
-    query: str
-    evidence: list[dict[str, Any]]
-    draft: dict[str, Any]
-    response: dict[str, Any]
-    completed_request: NotRequired[str]
-
-
-class StateUpdate(TypedDict, total=False):
-    query: str
-    evidence: list[dict[str, Any]]
-    draft: dict[str, Any]
-    response: dict[str, Any]
-    history: list[HistoryMessage]
-    completed_request: str
-
-
-def normalize(text: str) -> str:
-    return re.sub(r"\s+", " ", text).strip()
-
-
-def validate_answer(draft: dict[str, Any], evidence: list[Evidence]) -> dict[str, Any] | None:
-    try:
-        parsed = AnswerDraft.model_validate(draft)
-    except ValidationError:
-        return None
-    if parsed.status == "insufficient_evidence":
-        return {"status": "insufficient_evidence", "answer": ABSTENTION, "citations": []}
-    if not parsed.answer.strip() or not parsed.citations:
-        return None
-    sources = {item.chunk_id: item for item in evidence}
-    citations = []
-    for citation in parsed.citations:
-        source = sources.get(citation.chunk_id)
-        if (
-            not source
-            or len(normalize(citation.quote)) < 4
-            or normalize(citation.quote) not in normalize(source.content)
-        ):
-            return None
-        citations.append(
-            {
-                "chunk_id": source.chunk_id,
-                "report_id": source.report_id,
-                "publisher": source.publisher,
-                "published_at": source.published_at.isoformat(),
-                "page": source.page,
-                "source_url": source.source_url,
-                "quote": citation.quote,
-            }
-        )
-    referenced = set(re.findall(r"\[([^\[\]]+)\]", parsed.answer))
-    if not referenced.issubset({item.chunk_id for item in parsed.citations}):
-        return None
-    markers = " ".join(
-        f"[{identifier}]"
-        for identifier in dict.fromkeys(item.chunk_id for item in parsed.citations)
-        if f"[{identifier}]" not in parsed.answer
-    )
-    answer = f"{parsed.answer} {markers}".strip()
-    return {"status": "answered", "answer": answer, "citations": citations}
 
 
 def build_workflow(
@@ -117,7 +55,7 @@ def build_workflow(
                 "evidence_count": len(bounded),
             },
         )
-        return {"evidence": [item.model_dump(mode="json") for item in bounded]}
+        return {"evidence": [serialize_evidence(item) for item in bounded]}
 
     async def generate(state: State) -> StateUpdate:
         documents = [Evidence.model_validate(item) for item in state["evidence"]]
@@ -126,7 +64,7 @@ def build_workflow(
         draft = await generator.answer(
             state["query"], documents, Preferences.model_validate(state["preferences"])
         )
-        return {"draft": draft.model_dump()}
+        return {"draft": serialize_draft(draft)}
 
     async def validate(state: State) -> StateUpdate:
         documents = [Evidence.model_validate(item) for item in state["evidence"]]
@@ -135,16 +73,18 @@ def build_workflow(
             repaired = await generator.answer(
                 state["query"], documents, Preferences.model_validate(state["preferences"]), True
             )
-            result = validate_answer(repaired.model_dump(), documents)
+            result = validate_answer(serialize_draft(repaired), documents)
         if result is None:
-            result = dict[str, Any](status="insufficient_evidence", answer=ABSTENTION, citations=[])
+            result = ValidatedAnswer(
+                status="insufficient_evidence", answer=ABSTENTION, citations=[]
+            )
         request_id = str(state["message"]["request_id"])
-        result["request_id"] = request_id
-        history = state.get("history", [])[-6:] + [
+        response: AnswerPayload = {**result, "request_id": request_id}
+        history: list[HistoryMessage] = state.get("history", [])[-6:] + [
             {"role": "user", "content": state["question"]},
-            {"role": "assistant", "content": result["answer"][:6000]},
+            {"role": "assistant", "content": response["answer"][:6000]},
         ]
-        return {"response": result, "history": history, "completed_request": request_id}
+        return {"response": response, "history": history, "completed_request": request_id}
 
     graph = StateGraph(State, input_schema=TurnInput)
     graph.add_node("resolve", resolve)

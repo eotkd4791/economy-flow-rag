@@ -247,6 +247,36 @@ async def test_checkpoint_recovers_response_without_regenerating(
         assert generator.calls == 2
 
 
+async def test_legacy_checkpoint_state_remains_readable(configured: Settings) -> None:
+    generator = ControlledGenerator()
+    app = create_app(
+        configured,
+        generator=generator,
+        inference=LocalInference(configured),
+        retriever=fixed_retriever,
+    )
+    legacy = json.loads((Path(__file__).parent / "fixtures/legacy-turn.json").read_text())
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app),
+            base_url="http://test",
+            headers={"Authorization": f"Bearer {ALICE}"},
+        ) as client:
+            thread = (await client.post("/threads")).json()["id"]
+            graph = app.state.runtime.graph
+            config = {"configurable": {"thread_id": thread}}
+            await graph.aupdate_state(config, legacy, as_node="validate")
+            snapshot = await graph.aget_state(config)
+            assert snapshot.values == legacy
+            response = await client.post(
+                f"/threads/{thread}/messages",
+                json={"request_id": str(uuid4()), "question": "새 질문"},
+            )
+            assert response.status_code == 200
+            assert set(response.json()) == {"status", "answer", "citations", "request_id"}
+            assert generator.seen_history[-1] == legacy["history"]
+
+
 def test_openapi_matches_published_contract() -> None:
     expected = json.loads((Path(__file__).parents[1] / "docs/openapi.json").read_text())
     assert create_app(Settings()).openapi() == expected

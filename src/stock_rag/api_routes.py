@@ -13,6 +13,7 @@ from stock_rag.gemini import GenerationTimeout
 from stock_rag.inference import InferenceError
 from stock_rag.models import Answer, MessageInput, Preferences
 from stock_rag.settings import Settings
+from stock_rag.workflow_state import serialize_message, serialize_preferences
 
 
 def register_routes(app: FastAPI, config: Settings) -> None:
@@ -78,8 +79,10 @@ def register_routes(app: FastAPI, config: Settings) -> None:
                     result = await service.graph.ainvoke(
                         {
                             "question": body.question,
-                            "message": body.model_dump(mode="json"),
-                            "preferences": (await service.db.preferences(user_id)).model_dump(),
+                            "message": serialize_message(body),
+                            "preferences": serialize_preferences(
+                                await service.db.preferences(user_id)
+                            ),
                         },
                         {"configurable": {"thread_id": identifier}},
                         durability="sync",

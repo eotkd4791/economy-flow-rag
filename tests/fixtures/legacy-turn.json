@@ -1,0 +1,66 @@
+{
+  "question": "전망은?",
+  "message": {
+    "request_id": "2e0bf56d-c8be-46c9-a879-1a43f46c9584",
+    "question": "전망은?",
+    "company_code": null,
+    "published_from": null,
+    "published_to": null
+  },
+  "preferences": {
+    "length": "normal",
+    "level": "standard"
+  },
+  "history": [
+    {
+      "role": "user",
+      "content": "전망은?"
+    },
+    {
+      "role": "assistant",
+      "content": "리포트 전망입니다. [source-chunk]"
+    }
+  ],
+  "query": "전망은?",
+  "evidence": [
+    {
+      "chunk_id": "source-chunk",
+      "report_id": "report-one",
+      "title": "실적 분석",
+      "company_code": "005930",
+      "publisher": "하나증권",
+      "published_at": "2026-01-30",
+      "page": 1,
+      "source_url": "https://www.hanaw.com/sample.pdf",
+      "content": "2026년 영업이익 168조원으로 전망한다.",
+      "score": 0.0
+    }
+  ],
+  "draft": {
+    "status": "answered",
+    "answer": "리포트 전망입니다. [source-chunk]",
+    "citations": [
+      {
+        "chunk_id": "source-chunk",
+        "quote": "영업이익 168조원"
+      }
+    ]
+  },
+  "response": {
+    "status": "answered",
+    "answer": "리포트 전망입니다. [source-chunk]",
+    "citations": [
+      {
+        "chunk_id": "source-chunk",
+        "report_id": "report-one",
+        "publisher": "하나증권",
+        "published_at": "2026-01-30",
+        "page": 1,
+        "source_url": "https://www.hanaw.com/sample.pdf",
+        "quote": "영업이익 168조원"
+      }
+    ],
+    "request_id": "2e0bf56d-c8be-46c9-a879-1a43f46c9584"
+  },
+  "completed_request": "2e0bf56d-c8be-46c9-a879-1a43f46c9584"
+}

@@ -1,0 +1,128 @@
+from typing import Literal, NotRequired, TypedDict
+
+from stock_rag.domain import Evidence, HistoryMessage
+from stock_rag.models import AnswerDraft, MessageInput, Preferences
+
+
+class MessagePayload(TypedDict):
+    request_id: str
+    question: str
+    company_code: str | None
+    published_from: str | None
+    published_to: str | None
+
+
+class PreferencesPayload(TypedDict):
+    length: Literal["short", "normal", "detailed"]
+    level: Literal["beginner", "standard"]
+
+
+class EvidencePayload(TypedDict):
+    chunk_id: str
+    report_id: str
+    title: str
+    company_code: str
+    publisher: str
+    published_at: str
+    page: int
+    source_url: str
+    content: str
+    score: float
+
+
+class DraftCitation(TypedDict):
+    chunk_id: str
+    quote: str
+
+
+class DraftPayload(TypedDict):
+    status: Literal["answered", "insufficient_evidence"]
+    answer: str
+    citations: list[DraftCitation]
+
+
+class ValidatedCitation(TypedDict):
+    chunk_id: str
+    report_id: str
+    publisher: str
+    published_at: str
+    page: int
+    source_url: str
+    quote: str
+
+
+class ValidatedAnswer(TypedDict):
+    status: Literal["answered", "insufficient_evidence"]
+    answer: str
+    citations: list[ValidatedCitation]
+
+
+class AnswerPayload(ValidatedAnswer):
+    request_id: str
+
+
+class EmptyPayload(TypedDict):
+    pass
+
+
+class TurnInput(TypedDict):
+    question: str
+    message: MessagePayload
+    preferences: PreferencesPayload
+    history: NotRequired[list[HistoryMessage]]
+
+
+class State(TurnInput):
+    query: str
+    evidence: list[EvidencePayload]
+    draft: DraftPayload | EmptyPayload
+    response: AnswerPayload | EmptyPayload
+    completed_request: NotRequired[str]
+
+
+class StateUpdate(TypedDict, total=False):
+    query: str
+    evidence: list[EvidencePayload]
+    draft: DraftPayload | EmptyPayload
+    response: AnswerPayload | EmptyPayload
+    history: list[HistoryMessage]
+    completed_request: str
+
+
+def serialize_message(message: MessageInput) -> MessagePayload:
+    return {
+        "request_id": str(message.request_id),
+        "question": message.question,
+        "company_code": message.company_code,
+        "published_from": message.published_from.isoformat() if message.published_from else None,
+        "published_to": message.published_to.isoformat() if message.published_to else None,
+    }
+
+
+def serialize_preferences(preferences: Preferences) -> PreferencesPayload:
+    return {"length": preferences.length, "level": preferences.level}
+
+
+def serialize_evidence(evidence: Evidence) -> EvidencePayload:
+    return {
+        "chunk_id": evidence.chunk_id,
+        "report_id": evidence.report_id,
+        "title": evidence.title,
+        "company_code": evidence.company_code,
+        "publisher": evidence.publisher,
+        "published_at": evidence.published_at.isoformat(),
+        "page": evidence.page,
+        "source_url": evidence.source_url,
+        "content": evidence.content,
+        "score": evidence.score,
+    }
+
+
+def serialize_draft(draft: AnswerDraft) -> DraftPayload:
+    return {
+        "status": draft.status,
+        "answer": draft.answer,
+        "citations": [
+            {"chunk_id": citation.chunk_id, "quote": citation.quote} for citation in draft.citations
+        ],
+    }
