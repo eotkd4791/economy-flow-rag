@@ -45,3 +45,11 @@ stubs/stock_rag의 자동 생성 .pyi가 이미 타입이 있는 자체 구현�
 - workflow_state.py는 기존 checkpoint 키·JSON 표현을 유지하는 명시적 상태 타입과 직렬화 함수를 소유한다. answer_validation.py는 근거 검증을 소유한다. workflow.py는 네 단계 정책과 연결 순서에 집중한다.
 - 구체 Gemini·LocalInference·SQL·Database의 선택과 소유 자원 종료는 api_runtime.py에 남긴다. 동적 상속·service locator·새 repository 계층을 도입하지 않는다.
 - 기존 모듈에서 공개된 Evidence/Generator/State 등은 필요할 때 explicit re-export해 호출부 호환을 보존하고, 새 학습 경로는 canonical module을 안내한다. 데이터 저장 포맷 변경이나 API 계약 변화가 필요한 발견은 이번 리팩터링에 섞지 않는다.
+
+## 실행 기록
+
+- 작업 전 snapshot: cf3dc2d. 기존 .gitignore·공백 편집·생성 stub을 보존했다. 타입 검사 실패 상태를 커밋 메시지에 명시했다.
+- 타입 수정: a64c0c5. basedpyright 17 errors·351 warnings → 0 errors·334 warnings. Ruff·format·mypy 통과. 체크 설정과 범위는 바꾸지 않았다.
+- 계약 분리: 06bd7b4. 전체 PostgreSQL 테스트 40개 통과, mypy 17 source files 통과, basedpyright 0 errors·338 warnings. 새 fake의 readiness·cleanup과 문서 전용 계약을 실제 소비 코드로 확인했다. source와 테스트의 부가 경고는 최종 검사에서 별도 기록한다.
+- 상태/검증 분리: 5687741. workflow.py에서 상태 선언과 원문 검증을 분리했다. 타입을 제외한 validate_answer/normalize 본문 AST는 cf3dc2d와 같고, 실제 이전 workflow가 저장한 1653-byte fixture를 PostgreSQL checkpoint로 복원한 후 다음 HTTP 질문에 이전 history가 전달되는 것을 확인했다. 전체 테스트 41개와 Ruff·format·mypy 통과, basedpyright 0 errors·336 warnings. 기존 OpenAPI 일치 테스트도 통과했다.
+- 작업별 라우팅: explorer/implementer/verifier는 설정된 gpt-6-luna 역할, architect/reviewer는 gpt-6.1-sol 역할을 사용한다. 작은 범위만 전달하고 검사 결과를 재사용한다. 실행 시 역할 설정을 사용했으며 런타임이 실제 토큰·비용·유효 모델을 별도로 노출하지 않으므로 절감량을 수치로 주장하지 않는다. 전역 Codex 설정은 변경하지 않았다.

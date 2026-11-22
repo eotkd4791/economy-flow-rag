@@ -2,6 +2,8 @@
 
 공개 한국어 증권사 PDF를 근거로 답하고, 후속 질문과 사용자가 명시한 설명 선호를 기억하는 프로젝트다. 먼저 실행을 준비하고 [60분 코드 학습](docs/learn-60-minutes.md)을 따라간다.
 
+구현보다 추상적인 역할부터 파악하려면 [계약부터 읽는 순서](docs/code-reading.md)를 먼저 본다. 도메인 데이터 → 작은 Protocol → workflow → 모델·검색 구현 → 앱 조립 순서다.
+
 ```mermaid
 flowchart LR
   PDF[공식 PDF] --> Parse[페이지·표 추출]
