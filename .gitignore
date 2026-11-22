@@ -12,3 +12,4 @@ data/pdfs/
 data/evaluation-results*.json
 .run/
 .runtime/
+.DS_Store

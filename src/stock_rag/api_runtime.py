@@ -32,16 +32,21 @@ def create_lifespan(
     inference: LocalInference | None,
     retriever: Retriever | None,
 ) -> Callable[[FastAPI], AbstractAsyncContextManager[None]]:
+
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         if not config.auth_tokens:
             raise RuntimeError("Configure AUTH_TOKENS before starting the API")
+
         handler = logging.StreamHandler()
         handler.setFormatter(JsonFormatter())
+
         logger.addHandler(handler)
         logger.setLevel(logging.INFO)
+
         local = inference or LocalInference(config)
         gemini = None if generator else Gemini(config)
+
         selected_generator = generator or gemini
         if selected_generator is None:
             raise RuntimeError("Generation backend is missing")
