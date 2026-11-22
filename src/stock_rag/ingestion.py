@@ -15,7 +15,8 @@ import psycopg
 from psycopg.rows import DictRow, dict_row
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from stock_rag.retrieval import Inference, processing_version, tokenize, vector_literal
+from stock_rag.interfaces import DocumentEmbedder
+from stock_rag.retrieval import processing_version, tokenize, vector_literal
 
 MAX_PDF_BYTES = 20 * 1024 * 1024
 ALLOWED_HOSTS = {"www.hanaw.com", "file.hanaw.com"}
@@ -186,7 +187,7 @@ def build_search_texts(title: str, chunks: list[tuple[int, str]]) -> list[str]:
 
 async def ingest_manifest(
     dsn: str,
-    inference: Inference,
+    inference: DocumentEmbedder,
     manifest_path: Path,
     pdf_dir: Path,
 ) -> list[IngestResult]:

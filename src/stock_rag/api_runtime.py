@@ -10,12 +10,14 @@ from langgraph.graph.state import CompiledStateGraph
 
 from stock_rag.api_http import JsonFormatter, logger
 from stock_rag.database import Database
+from stock_rag.domain import Evidence
 from stock_rag.gemini import Gemini
 from stock_rag.inference import LocalInference
+from stock_rag.interfaces import Generator, Retriever, RuntimeInference
 from stock_rag.models import MessageInput
-from stock_rag.retrieval import Evidence, retrieve
+from stock_rag.retrieval import retrieve
 from stock_rag.settings import Settings
-from stock_rag.workflow import Generator, Retriever, State, TurnInput, build_workflow
+from stock_rag.workflow import State, TurnInput, build_workflow
 
 
 @dataclass
@@ -23,13 +25,13 @@ class Runtime:
     db: Database
     graph: CompiledStateGraph[State, None, TurnInput, State]
     saver: AsyncPostgresSaver
-    inference: LocalInference
+    inference: RuntimeInference
 
 
 def create_lifespan(
     config: Settings,
     generator: Generator | None,
-    inference: LocalInference | None,
+    inference: RuntimeInference | None,
     retriever: Retriever | None,
 ) -> Callable[[FastAPI], AbstractAsyncContextManager[None]]:
 

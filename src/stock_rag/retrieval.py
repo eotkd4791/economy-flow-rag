@@ -8,33 +8,15 @@ from typing import Protocol
 import psycopg
 from kiwipiepy import Kiwi
 from psycopg.rows import DictRow, dict_row
-from pydantic import BaseModel
+
+from stock_rag.domain import Evidence as Evidence
+from stock_rag.interfaces import DocumentEmbedder, EmbeddingIdentity, SearchInference
 
 
-class Inference(Protocol):
-    fingerprint: str
-
-    async def embed_documents(self, texts: list[str]) -> list[list[float]]: ...
-
-    async def embed_query(self, text: str) -> list[float]: ...
-
-    async def rerank(self, query: str, documents: list[str]) -> list[tuple[int, float]]: ...
+class Inference(DocumentEmbedder, SearchInference, Protocol): ...
 
 
-class Evidence(BaseModel):
-    chunk_id: str
-    report_id: str
-    title: str
-    company_code: str
-    publisher: str
-    published_at: date
-    page: int
-    source_url: str
-    content: str
-    score: float = 0.0
-
-
-def processing_version(inference: Inference) -> str:
+def processing_version(inference: EmbeddingIdentity) -> str:
     return f"pdf-page-table-800-overlap100-kiwi-v1:{inference.fingerprint}"
 
 
@@ -69,7 +51,7 @@ def reciprocal_rank_fusion(rankings: list[list[str]]) -> list[tuple[str, float]]
 
 async def retrieve(
     dsn: str,
-    inference: Inference,
+    inference: SearchInference,
     query: str,
     company_code: str | None = None,
     published_from: date | None = None,

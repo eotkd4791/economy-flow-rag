@@ -1,38 +1,27 @@
 import logging
 import re
 import time
-from collections.abc import Awaitable, Callable
-from typing import Any, NotRequired, Protocol, TypedDict
+from typing import Any, NotRequired, TypedDict
 
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from pydantic import ValidationError
 
+from stock_rag.domain import Evidence, HistoryMessage
+from stock_rag.interfaces import Generator as Generator
+from stock_rag.interfaces import Retriever as Retriever
 from stock_rag.models import AnswerDraft, MessageInput, Preferences
-from stock_rag.retrieval import Evidence
 
 logger = logging.getLogger(__name__)
 ABSTENTION = "수집된 리포트에서 질문에 답할 충분한 근거를 확인하지 못했습니다."
-
-
-class Generator(Protocol):
-    async def resolve(self, question: str, history: list[dict[str, str]]) -> str: ...
-
-    async def answer(
-        self,
-        question: str,
-        evidence: list[Evidence],
-        preferences: Preferences,
-        repair: bool = False,
-    ) -> AnswerDraft: ...
 
 
 class TurnInput(TypedDict):
     question: str
     message: dict[str, Any]
     preferences: dict[str, str]
-    history: NotRequired[list[dict[str, str]]]
+    history: NotRequired[list[HistoryMessage]]
 
 
 class State(TurnInput):
@@ -48,11 +37,8 @@ class StateUpdate(TypedDict, total=False):
     evidence: list[dict[str, Any]]
     draft: dict[str, Any]
     response: dict[str, Any]
-    history: list[dict[str, str]]
+    history: list[HistoryMessage]
     completed_request: str
-
-
-Retriever = Callable[[str, MessageInput], Awaitable[list[Evidence]]]
 
 
 def normalize(text: str) -> str:

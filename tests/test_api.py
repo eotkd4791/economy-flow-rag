@@ -15,8 +15,10 @@ from psycopg.conninfo import make_conninfo
 
 from stock_rag.api import create_app
 from stock_rag.database import Database, migrate
+from stock_rag.domain import HistoryMessage
 from stock_rag.gemini import GenerationError
 from stock_rag.inference import InferenceTimeout, LocalInference
+from stock_rag.interfaces import RuntimeInference
 from stock_rag.models import AnswerDraft, CitationDraft, MessageInput, Preferences
 from stock_rag.retrieval import Evidence
 from stock_rag.settings import Settings
@@ -28,14 +30,14 @@ BOB = "bob-test-token-000000000000000000"
 class ControlledGenerator:
     def __init__(self) -> None:
         self.seen_preferences: list[Preferences] = []
-        self.seen_history: list[list[dict[str, str]]] = []
+        self.seen_history: list[list[HistoryMessage]] = []
         self.fail = False
         self.pause = False
         self.entered = asyncio.Event()
         self.release = asyncio.Event()
         self.calls = 0
 
-    async def resolve(self, question: str, history: list[dict[str, str]]) -> str:
+    async def resolve(self, question: str, history: list[HistoryMessage]) -> str:
         self.seen_history.append(history)
         return question
 
@@ -96,10 +98,13 @@ async def configured() -> AsyncIterator[Settings]:
 
 
 async def client_for(
-    settings: Settings, generator: ControlledGenerator
+    settings: Settings, generator: ControlledGenerator, inference: RuntimeInference | None = None
 ) -> AsyncIterator[httpx.AsyncClient]:
     app = create_app(
-        settings, generator=generator, inference=LocalInference(settings), retriever=fixed_retriever
+        settings,
+        generator=generator,
+        inference=inference or LocalInference(settings),
+        retriever=fixed_retriever,
     )
     async with app.router.lifespan_context(app):
         async with httpx.AsyncClient(
@@ -341,6 +346,35 @@ async def test_health_is_anonymous_and_tracks_inference_readiness(
         unavailable = await client.get("/health/ready", headers={"Authorization": ""})
         assert unavailable.status_code == 503
         assert unavailable.json() == {"status": "not_ready"}
+
+
+async def test_runtime_inference_fake_needs_no_document_embedding(configured: Settings) -> None:
+    class MinimalRuntime:
+        def __init__(self) -> None:
+            self.closed = False
+
+        @property
+        def fingerprint(self) -> str:
+            return "runtime-fake-v1"
+
+        async def embed_query(self, text: str) -> list[float]:
+            return [1.0]
+
+        async def rerank(self, query: str, documents: list[str]) -> list[tuple[int, float]]:
+            return []
+
+        async def health(self) -> bool:
+            return True
+
+        async def aclose(self) -> None:
+            self.closed = True
+
+    inference = MinimalRuntime()
+    async for client in client_for(configured, ControlledGenerator(), inference):
+        response = await client.get("/health/ready", headers={"Authorization": ""})
+        assert response.status_code == 200
+        assert response.json() == {"status": "ready"}
+    assert inference.closed
 
 
 async def test_app_auth_is_isolated_and_inference_closes_on_shutdown(configured: Settings) -> None:

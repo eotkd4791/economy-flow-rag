@@ -6,10 +6,11 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
+from stock_rag.domain import Evidence
 from stock_rag.gemini import Gemini
 from stock_rag.inference import LocalInference
 from stock_rag.models import Preferences
-from stock_rag.retrieval import Evidence, retrieve
+from stock_rag.retrieval import retrieve
 from stock_rag.settings import Settings
 from stock_rag.workflow import ABSTENTION, validate_answer
 

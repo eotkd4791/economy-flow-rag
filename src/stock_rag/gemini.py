@@ -11,6 +11,7 @@ from google import genai
 from google.genai import errors, types
 from pydantic import BaseModel, ValidationError
 
+from stock_rag.domain import Evidence, HistoryMessage
 from stock_rag.models import (
     AnswerDraft,
     CitationDraft,
@@ -18,7 +19,6 @@ from stock_rag.models import (
     ReferencedAnswer,
     ResolvedQuestion,
 )
-from stock_rag.retrieval import Evidence
 from stock_rag.settings import Settings
 
 logger = logging.getLogger(__name__)
@@ -97,7 +97,7 @@ class Gemini:
             await asyncio.sleep(0.5 * 2**attempt)
         raise GenerationError("Gemini unavailable")
 
-    async def resolve(self, question: str, history: list[dict[str, str]]) -> str:
+    async def resolve(self, question: str, history: list[HistoryMessage]) -> str:
         if not history:
             return question
         result = await self._structured(

@@ -4,8 +4,25 @@ from uuid import uuid4
 import pytest
 from pydantic import ValidationError
 
+from stock_rag.domain import Evidence
+from stock_rag.interfaces import DocumentEmbedder
 from stock_rag.models import MessageInput
+from stock_rag.retrieval import processing_version
 from stock_rag.workflow import validate_answer
+
+
+class DocumentsOnly:
+    @property
+    def fingerprint(self) -> str:
+        return "documents-v1"
+
+    async def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        return [[float(len(text))] for text in texts]
+
+
+def test_document_embedder_contract_does_not_require_search_methods():
+    embedder: DocumentEmbedder = DocumentsOnly()
+    assert processing_version(embedder) == "pdf-page-table-800-overlap100-kiwi-v1:documents-v1"
 
 
 def test_reversed_report_dates_rejected():
@@ -43,8 +60,6 @@ def test_abstention_does_not_carry_unverified_facts():
 
 def test_whitespace_only_quote_cannot_ground_an_answer():
     from datetime import date
-
-    from stock_rag.retrieval import Evidence
 
     evidence = Evidence(
         chunk_id="c",
