@@ -1,0 +1,115 @@
+"""Daily price libraries: downloading is injectable, normalisation is pure."""
+
+import importlib
+from collections.abc import Callable
+from datetime import date, datetime
+from decimal import Decimal
+from typing import Any, NamedTuple
+from zoneinfo import ZoneInfo
+
+from stock_rag.market_data import Bar
+
+Download = Callable[[str, date, date], Any]
+KRX_URL = "https://data.krx.co.kr/"
+COLUMNS = {
+    "pykrx": ("시가", "고가", "저가", "종가", "거래량"),
+    "fdr": ("Open", "High", "Low", "Close", "Volume"),
+}
+CHANGE_COLUMNS = {"pykrx": ("등락률", 100), "fdr": ("Change", 1)}
+TIMEZONES = {"KRX": "Asia/Seoul", "US": "America/New_York"}
+PRICE_LIMIT = 0.305
+
+
+class Prices(NamedTuple):
+    bars: list[Bar]
+    missing: list[date]
+
+
+def _download_pykrx(symbol: str, start: date, end: date) -> Any:
+    stock: Any = importlib.import_module("pykrx.stock")
+    window = (f"{start:%Y%m%d}", f"{end:%Y%m%d}")
+    if symbol == "1001":
+        return stock.get_index_ohlcv_by_date(*window, symbol, name_display=False)
+    return stock.get_market_ohlcv_by_date(*window, symbol, adjusted=False)
+
+
+def _download_fdr(symbol: str, start: date, end: date) -> Any:
+    reader: Any = importlib.import_module("FinanceDataReader")
+    return reader.DataReader(symbol, start, end)
+
+
+def provider_symbol(provider: str, instrument_key: str) -> str:
+    market, symbol = instrument_key.split(":", 1)
+    if market == "INDEX":
+        return {("pykrx", "KOSPI"): "1001", ("fdr", "KOSPI"): "KS11"}[(provider, symbol)]
+    return f"KRX:{symbol}" if provider == "fdr" else symbol
+
+
+def _number(value: Any) -> Decimal | None:
+    number = None if value is None else Decimal(str(value))
+    return number if number is not None and number.is_finite() else None
+
+
+def normalize_prices(
+    frame: Any, provider: str, instrument_key: str, today: date | None = None
+) -> Prices:
+    """Rows without a full positive OHLC are reported missing, never filled or interpolated."""
+    market = "US" if provider == "yfinance" else "KRX"
+    today = today or datetime.now(ZoneInfo(TIMEZONES[market])).date()
+    opened, high, low, close, volume = COLUMNS[provider]
+    bars: list[Bar] = []
+    missing: list[date] = []
+    previous: Decimal | None = None
+    for index, row in frame.iterrows():
+        session: date = index.date()
+        if session >= today:
+            continue
+        values = [_number(row[name]) for name in (opened, high, low, close)]
+        if any(value is None or value <= 0 for value in values):
+            missing.append(session)
+            previous = None
+            continue
+        o, h, lo, c = (value for value in values if value is not None)
+        is_index = instrument_key.startswith("INDEX:")
+        bars.append(
+            Bar(
+                instrument_key=instrument_key,
+                provider=provider,
+                session_date=session,
+                open=o,
+                high=h,
+                low=lo,
+                close=c,
+                volume=_number(row.get(volume)),
+                currency="USD" if market == "US" else "KRW",
+                source_url=KRX_URL,
+                corporate_action=not is_index and _corporate_action(row, provider, previous, c),
+            )
+        )
+        previous = c
+    return Prices(bars, missing)
+
+
+def _corporate_action(row: Any, provider: str, previous: Decimal | None, close: Decimal) -> bool:
+    """KRX caps daily moves at 30%; a close move unlike the exchange's change rate is a reset."""
+    if previous is None:
+        return False
+    actual = float(close / previous) - 1
+    if abs(actual) > PRICE_LIMIT:
+        return True
+    column, scale = CHANGE_COLUMNS[provider]
+    reported = _number(row.get(column))
+    return reported is not None and abs(actual - float(reported) / scale) > 0.01
+
+
+def fetch_prices(
+    provider: str,
+    instrument_key: str,
+    start: date,
+    end: date,
+    download: Download | None = None,
+    today: date | None = None,
+) -> Prices:
+    loader = download or {"pykrx": _download_pykrx, "fdr": _download_fdr}[provider]
+    frame = loader(provider_symbol(provider, instrument_key), start, end)
+    return normalize_prices(frame, provider, instrument_key, today)
