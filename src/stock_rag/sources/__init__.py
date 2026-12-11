@@ -3,11 +3,12 @@
 import re
 from collections.abc import Awaitable, Callable
 from datetime import UTC, date, datetime
-from typing import Any
+from typing import Any, NamedTuple
 
 from bs4 import BeautifulSoup
 
 from stock_rag.documents import DocumentInput, Section, body_of, sha256_hex
+from stock_rag.market_data import Observation, Series
 from stock_rag.policy_transport import Fetched
 
 Fetch = Callable[[str], Awaitable[Fetched]]
@@ -68,3 +69,40 @@ def html_sections(raw: bytes) -> list[Section]:
             [item for item in filled if item[1] and item[1] != item[0]], 1
         )
     ]
+
+
+class SeriesResult(NamedTuple):
+    series: Series
+    observations: list[Observation]
+    skipped: int
+
+
+def macro_document(result: SeriesResult, publisher: str, language: str) -> DocumentInput | None:
+    """The latest value of each recent period as a searchable, citable text."""
+    latest: dict[date, Observation] = {}
+    for item in sorted(result.observations, key=lambda item: item.released_at):
+        latest[item.period_start] = item
+    if not latest:
+        return None
+    series = result.series
+    lines = [f"{series.title} (unit: {series.unit}, frequency: {series.frequency})"]
+    lines += [
+        f"{item.period_start} ~ {item.period_end}: "
+        f"{item.value if item.value is not None else item.missing_reason} "
+        f"(released {item.released_at})"
+        for _, item in sorted(latest.items())[-24:]
+    ]
+    text = "\n".join(lines)
+    return build_document(
+        sections=[Section(locator="observations", text=text)],
+        raw=text.encode(),
+        source_url=series.source_url,
+        source_type=series.provider,
+        provider=series.provider,
+        language=language,
+        title=series.title,
+        publisher=publisher,
+        published_at=max(item.released_at for item in latest.values()),
+        parser_version="macro-1",
+        instruments=[],
+    )

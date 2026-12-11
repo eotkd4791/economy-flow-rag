@@ -1,0 +1,10 @@
+[
+  {"area": "interest_rate", "stat_code": "TEST-RATE", "item_code": "R1", "cycle": "M",
+   "title": "한국은행 기준금리", "unit": "연%", "releases": {"202601": "2026-02-02"}},
+  {"area": "price", "stat_code": "TEST-CPI", "item_code": "P1", "cycle": "M",
+   "title": "소비자물가지수", "unit": "2020=100", "releases": {"202601": "2026-02-04"}},
+  {"area": "exchange_rate", "stat_code": "TEST-FX", "item_code": "F1", "cycle": "D",
+   "title": "원/달러 환율", "unit": "원", "releases": {"20260105": "2026-01-05"}},
+  {"area": "housing", "stat_code": "TEST-HOUSE", "item_code": "H1", "cycle": "Q",
+   "title": "주택가격지수", "unit": "2021=100", "releases": {"2025Q4": "2026-01-20"}}
+]

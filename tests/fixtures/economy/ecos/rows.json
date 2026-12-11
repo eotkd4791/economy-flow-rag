@@ -1,0 +1,4 @@
+{"TEST-RATE": [{"TIME": "202601", "DATA_VALUE": "2.5"}, {"TIME": "202602", "DATA_VALUE": "2.5"}],
+ "TEST-CPI": [{"TIME": "202601", "DATA_VALUE": ""}],
+ "TEST-FX": [{"TIME": "20260105", "DATA_VALUE": "1,448.2"}],
+ "TEST-HOUSE": [{"TIME": "2025Q4", "DATA_VALUE": "101.3"}]}
