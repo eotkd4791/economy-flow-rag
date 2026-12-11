@@ -115,7 +115,7 @@ async def retrieve(
         WITH latest AS (
             SELECT DISTINCT ON (v.document_id) v.id AS version_id, x.id AS index_id
             FROM document_versions v JOIN document_indexes x ON x.version_id = v.id
-            WHERE x.processing_version = %s ORDER BY v.document_id, v.version_no DESC
+            WHERE x.processing_version = %s ORDER BY v.document_id, v.current_seq DESC
         )
     """
     document_columns = """

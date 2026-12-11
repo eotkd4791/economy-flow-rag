@@ -111,3 +111,15 @@ async def test_bridged_report_is_replaced_only_by_a_ready_index(empty_schema: st
     await publish_document(empty_schema, FakeModels(), bridged)
     replaced = await retrieve(empty_schema, FakeModels(), "전망")
     assert [item.content for item in replaced] == ["메모리 전망이다."]
+
+
+async def test_content_that_returns_to_an_earlier_version_is_searched_again(
+    empty_schema: str,
+) -> None:
+    await migrate(empty_schema)
+    first = await publish_document(empty_schema, FakeModels(), document("동결했다."))
+    await publish_document(empty_schema, FakeModels(), document("인하했다."))
+    again = await publish_document(empty_schema, FakeModels(), document("동결했다."))
+    assert again.version_id == first.version_id and not again.created
+    found = await retrieve(empty_schema, FakeModels(), "금리")
+    assert [item.content for item in found] == ["동결했다."]

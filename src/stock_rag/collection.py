@@ -313,7 +313,7 @@ class Collector:
                 cursor = await connection.execute(
                     "SELECT v.id::text FROM document_versions v JOIN documents d "
                     "ON d.id=v.document_id WHERE d.source_url=%s "
-                    "ORDER BY v.version_no DESC LIMIT 1",
+                    "ORDER BY v.current_seq DESC LIMIT 1",
                     (normalize_url(issue.source_url),),
                 )
                 found = await cursor.fetchone()

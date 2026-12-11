@@ -135,7 +135,15 @@ async def save_document(dsn: str, document: DocumentInput) -> tuple[str, bool]:
             )
         ).fetchone()
         version_id = existing["id"] if existing else str(uuid4())
-        if not existing:
+        if existing:
+            await connection.execute(
+                "UPDATE document_versions SET current_seq="
+                "nextval(pg_get_serial_sequence('document_versions', 'current_seq')) "
+                "WHERE id=%s AND current_seq < "
+                "(SELECT max(current_seq) FROM document_versions WHERE document_id=%s)",
+                (version_id, parent["id"]),
+            )
+        else:
             await connection.execute(
                 """INSERT INTO document_versions
                 (id, document_id, version_no, source_type, provider, language, title, publisher,
