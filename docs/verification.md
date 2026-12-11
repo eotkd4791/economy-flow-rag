@@ -2,7 +2,7 @@
 
 ## 경제 RAG 확장 (2026-12-11)
 
-macOS Apple Silicon. 아래 출력은 독립 리뷰 지적을 고친 코드 HEAD `c0af1a9`의 실행이다. 모든 수집 fixture는 synthetic이며 **실제 공급자 API·Gemini는 한 번도 호출하지 않았다.**
+macOS Apple Silicon. 아래 출력은 독립 리뷰와 재리뷰 지적을 고친 코드 HEAD `fa4fa95`의 실행이다. 모든 수집 fixture는 synthetic이며 **실제 공급자 API·Gemini는 한 번도 호출하지 않았다.**
 
 ```bash
 TEST_DATABASE_URL=postgresql://stock_rag:local-rag-password@127.0.0.1:55432/stock_rag scripts/check.sh
@@ -12,14 +12,14 @@ TEST_DATABASE_URL=postgresql://stock_rag:local-rag-password@127.0.0.1:55432/stoc
 All checks passed!                       # ruff check
 72 files already formatted               # ruff format --check
 0 errors, 0 warnings, 0 informations     # pyright
-165 passed                               # pytest, skip 0
+167 passed                               # pytest, skip 0
 Successfully built dist/stock_report_rag-0.1.0.tar.gz
 Successfully built dist/stock_report_rag-0.1.0-py3-none-any.whl
-{'dist_bytes': 327482, 'wheel_migrations': 'present'}
+{'dist_bytes': 328846, 'wheel_migrations': 'present'}
 ```
 
-- 기본 실행은 Python 3.13.16. 같은 lock을 Python 3.12로 별도 환경에서 실행한 pytest도 165 passed다.
-- dist는 계획 시점 194,553 bytes에서 327,482 bytes로 늘었다(코드·테스트·fixture 추가). wheel은 73,410 bytes, 001–008 SQL을 모두 포함한다.
+- 기본 실행은 Python 3.13.16. 같은 lock을 Python 3.12로 별도 환경에서 실행한 pytest는 HEAD `c0af1a9`에서 165 passed였고 이후에는 다시 실행하지 않았다.
+- dist는 계획 시점 194,553 bytes에서 328,846 bytes로 늘었다(코드·테스트·fixture 추가). wheel은 73,447 bytes, 001–008 SQL을 모두 포함한다.
 - `TEST_DATABASE_URL` 없이 `check.sh`를 실행하면 즉시 실패한다.
 - `stock-rag schedule`이 만든 plist는 `plutil -lint` OK. `launchctl` 등록은 하지 않았다.
 
@@ -39,7 +39,12 @@ Successfully built dist/stock_report_rag-0.1.0-py3-none-any.whl
 10. 설정 이슈의 정정이 반영되지 않던 문제
 11. 시세보다 최신인 이슈를 `no_base_session`으로 보고하던 문제
 
-수정분에 대한 재리뷰는 하지 않았다.
+재리뷰에서 2건을 더 지적해 수정 전 실패하는 테스트와 함께 고쳤다.
+
+- 존재하지 않는 날짜(`2026-02-30`)의 page metadata가 중앙은행 출처 전체를 중단하던 문제. 이제 발행일 없음으로 처리한다.
+- IPv6 literal 수동 URL에서 robots.txt URL과 Host header에 대괄호가 빠지던 문제
+
+이 2건의 수정은 다시 리뷰하지 않았다.
 
 ### 완료 조건별 증거
 
@@ -78,7 +83,7 @@ Successfully built dist/stock_report_rag-0.1.0-py3-none-any.whl
 - yfinance 분할 역산은 synthetic fixture 기준이다. 실제 분할 종목으로 대조하지 않았다.
 - 거부한 문서는 cursor가 지나가므로 자동으로 다시 시도하지 않는다.
 - FOMC 의사록은 자동 수집하지 않는다.
-- Docker 이미지 재빌드(신규 시세 의존성으로 커질 수 있음), launchd 실제 실행, Gemini 생성 평가, 수정분의 재리뷰.
+- Docker 이미지 재빌드(신규 시세 의존성으로 커질 수 있음), launchd 실제 실행, Gemini 생성 평가, 마지막 수정 2건의 리뷰.
 
 ## PDF 리포트 Q&A (2026-11-16, 이전 기록)
 
