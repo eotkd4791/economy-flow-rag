@@ -32,17 +32,18 @@ def validate_answer(draft: object, evidence: list[Evidence]) -> ValidatedAnswer 
             or normalize(citation.quote) not in normalize(source.content)
         ):
             return None
-        citations.append(
-            {
-                "chunk_id": source.chunk_id,
-                "report_id": source.report_id,
-                "publisher": source.publisher,
-                "published_at": source.published_at.isoformat(),
-                "page": source.page,
-                "source_url": source.source_url,
-                "quote": citation.quote,
-            }
-        )
+        validated: ValidatedCitation = {
+            "chunk_id": source.chunk_id,
+            "report_id": source.report_id,
+            "publisher": source.publisher,
+            "published_at": source.published_at.isoformat(),
+            "page": source.page,
+            "source_url": source.source_url,
+            "quote": citation.quote,
+        }
+        if source.locator is not None:
+            validated["locator"] = source.locator
+        citations.append(validated)
     referenced = set(re.findall(r"\[([^\[\]]+)\]", parsed.answer))
     if not referenced.issubset({item.chunk_id for item in parsed.citations}):
         return None

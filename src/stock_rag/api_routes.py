@@ -62,7 +62,9 @@ def register_routes(app: FastAPI, config: Settings) -> None:
             await service.db.delete_thread(str(thread_id))
         return Response(status_code=204)
 
-    @app.post("/threads/{thread_id}/messages", response_model=Answer)
+    @app.post(
+        "/threads/{thread_id}/messages", response_model=Answer, response_model_exclude_unset=True
+    )
     async def message(
         thread_id: UUID,
         body: MessageInput,

@@ -9,6 +9,7 @@ from stock_rag.interfaces import DocumentEmbedder
 from stock_rag.models import MessageInput
 from stock_rag.retrieval import processing_version
 from stock_rag.workflow import validate_answer
+from stock_rag.workflow_state import serialize_evidence
 
 
 class DocumentsOnly:
@@ -83,3 +84,32 @@ def test_whitespace_only_quote_cannot_ground_an_answer():
         )
         is None
     )
+
+
+def test_html_citation_has_a_locator_and_no_page():
+    evidence = Evidence(
+        chunk_id="c",
+        report_id="v",
+        title="FOMC statement",
+        company_code=None,
+        publisher="Federal Reserve",
+        published_at=date(2026, 1, 28),
+        page=None,
+        locator="section 1",
+        source_url="https://www.federalreserve.gov/a.htm",
+        content="The Committee decided to maintain the target range.",
+    )
+    result = validate_answer(
+        {
+            "status": "answered",
+            "answer": "동결했다.",
+            "citations": [{"chunk_id": "c", "quote": "maintain the target range"}],
+        },
+        [evidence],
+    )
+    assert result is not None
+    assert result["citations"][0]["page"] is None
+    assert result["citations"][0].get("locator") == "section 1"
+    assert serialize_evidence(evidence).get("locator") == "section 1"
+    legacy = evidence.model_copy(update={"locator": None, "page": 2})
+    assert "locator" not in serialize_evidence(legacy)

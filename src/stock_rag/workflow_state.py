@@ -21,13 +21,14 @@ class EvidencePayload(TypedDict):
     chunk_id: str
     report_id: str
     title: str
-    company_code: str
+    company_code: str | None
     publisher: str
     published_at: str
-    page: int
+    page: int | None
     source_url: str
     content: str
     score: float
+    locator: NotRequired[str]
 
 
 class DraftCitation(TypedDict):
@@ -46,9 +47,10 @@ class ValidatedCitation(TypedDict):
     report_id: str
     publisher: str
     published_at: str
-    page: int
+    page: int | None
     source_url: str
     quote: str
+    locator: NotRequired[str]
 
 
 class ValidatedAnswer(TypedDict):
@@ -104,7 +106,7 @@ def serialize_preferences(preferences: Preferences) -> PreferencesPayload:
 
 
 def serialize_evidence(evidence: Evidence) -> EvidencePayload:
-    return {
+    payload: EvidencePayload = {
         "chunk_id": evidence.chunk_id,
         "report_id": evidence.report_id,
         "title": evidence.title,
@@ -116,6 +118,9 @@ def serialize_evidence(evidence: Evidence) -> EvidencePayload:
         "content": evidence.content,
         "score": evidence.score,
     }
+    if evidence.locator is not None:
+        payload["locator"] = evidence.locator
+    return payload
 
 
 def serialize_draft(draft: AnswerDraft) -> DraftPayload:

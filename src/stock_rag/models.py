@@ -49,9 +49,10 @@ class Citation(BaseModel):
     report_id: str
     publisher: str
     published_at: date
-    page: int
+    page: int | None
     source_url: str
     quote: str
+    locator: str | None = None
 
 
 class Answer(BaseModel):

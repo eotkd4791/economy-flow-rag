@@ -310,7 +310,14 @@
             "title": "Published At"
           },
           "page": {
-            "type": "integer",
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Page"
           },
           "source_url": {
@@ -320,6 +327,17 @@
           "quote": {
             "type": "string",
             "title": "Quote"
+          },
+          "locator": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locator"
           }
         },
         "type": "object",
