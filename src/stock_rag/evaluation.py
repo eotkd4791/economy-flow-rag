@@ -6,13 +6,46 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
+import psycopg
+
 from stock_rag.domain import Evidence
 from stock_rag.gemini import Gemini
-from stock_rag.inference import LocalInference
+from stock_rag.inference import InferenceError, LocalInference
+from stock_rag.interfaces import RuntimeInference
 from stock_rag.models import Preferences
 from stock_rag.retrieval import retrieve
 from stock_rag.settings import Settings
 from stock_rag.workflow import ABSTENTION, validate_answer
+
+Key = tuple[str, str | int | None, str | None]
+
+
+async def ranking_keys(
+    dsn: str, documents: list[Evidence], expected: list[dict[str, Any]]
+) -> tuple[list[Key], set[Key]]:
+    """Reports match by URL and page; versioned documents by URL, content hash and locator."""
+    versions = [item.document_version_id for item in documents if item.document_version_id]
+    hashes: dict[str, str] = {}
+    if versions:
+        async with await psycopg.AsyncConnection.connect(dsn) as connection:
+            cursor = await connection.execute(
+                "SELECT id::text, content_sha256 FROM document_versions WHERE id = ANY(%s::uuid[])",
+                (versions,),
+            )
+            hashes = dict(await cursor.fetchall())
+    ranked: list[Key] = [
+        (item.source_url, hashes[item.document_version_id], item.locator)
+        if item.document_version_id
+        else (item.source_url, item.page, None)
+        for item in documents
+    ]
+    wanted: set[Key] = {
+        (item["source_url"], item["content_sha256"], item["locator"])
+        if "content_sha256" in item
+        else (item["source_url"], item["page"], None)
+        for item in expected
+    }
+    return ranked, wanted
 
 
 async def evaluate(
@@ -21,26 +54,37 @@ async def evaluate(
     output: Path,
     live: bool = False,
     maximum: int | None = None,
+    search_inference: RuntimeInference | None = None,
 ) -> dict[str, Any]:
     cases = json.loads(fixture.read_text())
     if maximum is not None:
         cases = cases[:maximum]
-    inference = LocalInference(settings)
+    inference = search_inference or LocalInference(settings)
+    unavailable: str | None = None
     generator = Gemini(settings) if live else None
     rows: list[dict[str, Any]] = []
     try:
         for case in cases:
             started = time.monotonic()
-            documents = await retrieve(
-                settings.database_url,
-                inference,
-                case["question"],
-                case.get("company_code"),
-                date.fromisoformat(case["published_from"]) if case.get("published_from") else None,
-                date.fromisoformat(case["published_to"]) if case.get("published_to") else None,
+            try:
+                documents = await retrieve(
+                    settings.database_url,
+                    inference,
+                    case["question"],
+                    case.get("company_code"),
+                    date.fromisoformat(case["published_from"])
+                    if case.get("published_from")
+                    else None,
+                    date.fromisoformat(case["published_to"]) if case.get("published_to") else None,
+                    case.get("source_types"),
+                    case.get("instrument"),
+                )
+            except InferenceError as error:
+                unavailable = str(error)
+                break
+            ranked, expected = await ranking_keys(
+                settings.database_url, documents, case.get("expected", [])
             )
-            ranked = [(item.source_url, item.page) for item in documents]
-            expected = {(item["source_url"], item["page"]) for item in case.get("expected", [])}
             recall = len(expected.intersection(ranked)) / len(expected) if expected else None
             reciprocal_rank = (
                 next((1 / rank for rank, page in enumerate(ranked, 1) if page in expected), 0.0)
@@ -112,14 +156,18 @@ async def evaluate(
             await generator.aclose()
     positive = [row for row in rows if row["recall_at_5"] is not None]
     result = {
-        "complete": True,
+        "complete": unavailable is None,
+        "measurement_status": "not_measured" if unavailable else "measured",
+        "reason": unavailable,
+        "embedding_model": inference.fingerprint,
+        "positive_cases": len(positive),
         "case_count": len(rows),
         "live_gemini": live,
         "mean_recall_at_5": sum(row["recall_at_5"] for row in positive) / len(positive)
-        if positive
+        if positive and not unavailable
         else None,
         "mrr": sum(row["reciprocal_rank"] for row in positive) / len(positive)
-        if positive
+        if positive and not unavailable
         else None,
         "semantic_correctness": "requires human review; source validation is structural only",
         "results": rows,
