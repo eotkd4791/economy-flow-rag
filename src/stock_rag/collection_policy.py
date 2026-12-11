@@ -72,8 +72,7 @@ class RobotsRules:
             for name in names:
                 groups[name].append((field, value))
         token = agent.split("/")[0].split()[0].lower()
-        specific = [rules for name, rules in groups.items() if name != "*" and name in token]
-        self.rules = specific[0] if specific else groups.get("*", [])
+        self.rules = groups[token] if token in groups else groups.get("*", [])
 
     def allowed(self, url: str) -> bool:
         parts = urlsplit(url)

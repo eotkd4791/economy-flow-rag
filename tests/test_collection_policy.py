@@ -39,3 +39,11 @@ def test_blocked_domains(host: str, blocked: bool) -> None:
 def test_blocked_domain_cannot_be_registered_for_automatic_collection() -> None:
     with pytest.raises(ValidationError, match="manual"):
         SourcePolicy(allowed_hosts=["www.x.com"], terms="allowed")
+
+
+def test_only_an_exact_nonempty_agent_group_overrides_the_wildcard() -> None:
+    for name in ("", "rag", "stock"):
+        text = f"User-agent: *\nDisallow: /\n\nUser-agent: {name}\nAllow: /\n"
+        assert not RobotsRules(text, "stock-rag-study/0.1").allowed("https://example.org/a")
+    named = "User-agent: *\nDisallow: /\n\nUser-agent: Stock-RAG-Study\nAllow: /\n"
+    assert RobotsRules(named, "stock-rag-study/0.1").allowed("https://example.org/a")
