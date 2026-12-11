@@ -34,6 +34,7 @@ logger = logging.getLogger(__name__)
 LOCK_ID = 190832
 OVERLAP = timedelta(days=7)
 INITIAL_LOOKBACK = timedelta(days=30)
+MACRO_LOOKBACK = timedelta(days=730)
 
 
 class Strict(BaseModel):
@@ -225,7 +226,11 @@ class Collector:
         if not config.series:
             raise PolicySkip("nothing_configured")
         results = await collect_ecos(
-            self._fetch(config.policy, key), key, config.series[: self.maximum], since, until
+            self._fetch(config.policy, key),
+            key,
+            config.series[: self.maximum],
+            min(since, until - MACRO_LOOKBACK),
+            until,
         )
         await self._publish_series(outcome, results, "한국은행", "ko")
 
@@ -233,7 +238,11 @@ class Collector:
         config = self.config.fred
         key = self._key(self.settings.fred_api_key.get_secret_value())
         results = await collect_fred(
-            self._fetch(config.policy, key), key, config.series[: self.maximum], since, until
+            self._fetch(config.policy, key),
+            key,
+            config.series[: self.maximum],
+            min(since, until - MACRO_LOOKBACK),
+            until,
         )
         await self._publish_series(outcome, results, "FRED", "en")
 

@@ -19,6 +19,7 @@ COLUMNS = {
 CHANGE_COLUMNS = {"pykrx": ("등락률", 100), "fdr": ("Change", 1)}
 TIMEZONES = {"KRX": "Asia/Seoul", "US": "America/New_York"}
 PRICE_LIMIT = 0.305
+WARMUP = timedelta(days=30)
 
 
 class Prices(NamedTuple):
@@ -79,7 +80,6 @@ def normalize_prices(
         values = [_number(row[name]) for name in (opened, high, low, close)]
         if any(value is None or value <= 0 for value in values):
             missing.append(session)
-            previous = None
             continue
         o, h, lo, c = (value for value in values if value is not None)
         is_index = instrument_key.startswith("INDEX:")
@@ -132,7 +132,7 @@ def fetch_prices(
             "yfinance": _download_yfinance,
         }[provider]
     )
-    frame = loader(provider_symbol(provider, instrument_key), start, end)
+    frame = loader(provider_symbol(provider, instrument_key), start - WARMUP, end)
     prices = normalize_prices(frame, provider, instrument_key, today)
     return Prices(
         [bar for bar in prices.bars if start <= bar.session_date <= end],

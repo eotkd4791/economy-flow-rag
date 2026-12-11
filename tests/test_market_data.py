@@ -48,3 +48,14 @@ async def test_recollection_is_idempotent_and_revisions_are_kept(empty_schema: s
         await save_calendar(
             empty_schema, "pykrx", "KRX", date(2026, 1, 1), date(2026, 1, 31), list(loaded)
         )
+
+
+async def test_a_value_that_returns_to_an_earlier_one_is_latest_again(empty_schema: str) -> None:
+    await migrate(empty_schema)
+    assert await save_bars(empty_schema, [bar(5)]) == 1
+    assert await save_bars(empty_schema, [bar(5, close=106)]) == 1
+    assert await save_bars(empty_schema, [bar(5)]) == 0
+    loaded = await load_bars(
+        empty_schema, "KRX:005930", "pykrx", date(2026, 1, 1), date(2026, 1, 31)
+    )
+    assert loaded[date(2026, 1, 5)].close == Decimal(105)

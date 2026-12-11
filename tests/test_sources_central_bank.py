@@ -6,7 +6,7 @@ from pdf import make_pdf
 
 from stock_rag.policy_transport import Fetched
 from stock_rag.sources import SourceError
-from stock_rag.sources.central_bank import Bank, collect_central_bank, pdf_sections
+from stock_rag.sources.central_bank import Bank, collect_central_bank, date_in_url, pdf_sections
 
 FIXTURES = Path(__file__).parent / "fixtures/economy/central_bank"
 PDF = make_pdf(
@@ -80,3 +80,9 @@ def test_scanned_or_non_pdf_content_is_rejected() -> None:
     for payload in (make_pdf("x"), b"<html></html>"):
         with pytest.raises(SourceError):
             pdf_sections(payload)
+
+
+def test_identifiers_are_not_read_as_publication_dates() -> None:
+    assert date_in_url("https://www.bok.or.kr/view.do?nttId=20260101") is None
+    assert date_in_url("https://www.bok.or.kr/file/1202601015.pdf") is None
+    assert date_in_url("https://example.org/monetary20260128a1.pdf") == date(2026, 1, 28)

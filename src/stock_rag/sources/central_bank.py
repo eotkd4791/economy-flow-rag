@@ -4,7 +4,7 @@ import io
 import re
 from datetime import date
 from typing import Literal
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlsplit
 
 import pdfplumber
 from bs4 import BeautifulSoup
@@ -37,7 +37,9 @@ class Bank(BaseModel):
 
 
 def date_in_url(url: str) -> date | None:
-    for year, month, day in re.findall(r"(20\d{2})[-_]?(\d{2})[-_]?(\d{2})", url):
+    """A YYYYMMDD in the path that is not part of a longer number; query IDs are ignored."""
+    pattern = r"(?<!\d)(20\d{2})[-_]?(\d{2})[-_]?(\d{2})(?!\d)"
+    for year, month, day in re.findall(pattern, urlsplit(url).path):
         try:
             return date(int(year), int(month), int(day))
         except ValueError:

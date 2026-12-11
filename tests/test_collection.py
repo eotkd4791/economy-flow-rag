@@ -1,6 +1,7 @@
 import json
 from datetime import date
 from pathlib import Path
+from typing import Any
 
 import httpx
 import pandas
@@ -11,7 +12,7 @@ from pydantic import ValidationError
 
 from stock_rag.collection import CollectionBusy, CollectionConfig, Collector
 from stock_rag.database import migrate
-from stock_rag.policy_transport import PolicyTransport
+from stock_rag.policy_transport import Fetched, PolicyTransport
 from stock_rag.settings import Settings
 
 ROOT = Path(__file__).parents[1]
@@ -130,3 +131,20 @@ async def test_overlapping_runs_are_refused(empty_schema: str) -> None:
         await holder.execute("SELECT pg_advisory_lock(190832)")
         with pytest.raises(CollectionBusy):
             await collector(empty_schema).run()
+
+
+async def test_later_runs_still_ask_for_older_macro_periods(empty_schema: str) -> None:
+    await migrate(empty_schema)
+    run = collector(empty_schema, fred_api_key="k")
+    asked: list[str] = []
+    original = run.transport.fetch
+
+    async def fetch(url: str, *args: Any, **kwargs: Any) -> Fetched:
+        asked.append(url)
+        return await original(url, *args, **kwargs)
+
+    run.transport.fetch = fetch
+    for _ in range(2):
+        await run.run(until=date(2026, 3, 1), only="fred")
+    starts = [url for url in asked if "observation_start=" in url]
+    assert starts and all("observation_start=2024-03-01" in url for url in starts)

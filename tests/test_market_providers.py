@@ -70,3 +70,18 @@ def test_yfinance_requests_unadjusted_history(monkeypatch: pytest.MonkeyPatch) -
     assert prices.missing == [date(2026, 1, 7)] and prices.bars[0].currency == "USD"
     fetch_prices("yfinance", "INDEX:SP500", date(2026, 1, 1), date(2026, 1, 7), today=TODAY)
     assert calls[-1][0] == "^GSPC"
+
+
+def test_split_is_flagged_after_a_halt_and_at_the_start_of_the_window() -> None:
+    def download(symbol: str, start: date, end: date) -> Any:
+        frame = table("market_kr/pykrx.csv")
+        frame.loc["2026-01-12", "등락률"] = 0
+        return frame.loc[str(start) : str(end)].drop(pandas.Timestamp("2026-01-09"))
+
+    prices = fetch_prices(
+        "pykrx", "KRX:005930", date(2026, 1, 12), date(2026, 1, 13), download, TODAY
+    )
+    assert [(item.session_date.day, item.corporate_action) for item in prices.bars] == [
+        (12, True),
+        (13, False),
+    ]

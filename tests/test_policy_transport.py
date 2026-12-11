@@ -130,3 +130,15 @@ async def test_manual_mode_refuses_private_addresses() -> None:
     assert seen == []
     fetched = await transport(respond, Clock()).fetch("https://example.org/a", None)
     assert fetched.content == b"ok"
+
+
+async def test_manual_mode_skips_unresolvable_hosts() -> None:
+    respond, _ = site()
+    client = transport(respond, Clock())
+
+    def fails(host: str, port: int) -> list[Any]:
+        raise OSError("no such host")
+
+    client.resolve = fails
+    with pytest.raises(PolicySkip, match="dns_error"):
+        await client.fetch("https://nowhere.test/a", None)

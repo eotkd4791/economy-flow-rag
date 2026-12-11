@@ -106,7 +106,10 @@ class PolicyTransport:
             raise PolicyRejected("Only the default HTTPS port can be fetched")
         host = parts.hostname.lower()
         if policy is None:
-            addresses = await asyncio.to_thread(self.resolve, host, 443)
+            try:
+                addresses = await asyncio.to_thread(self.resolve, host, 443)
+            except OSError:
+                raise PolicySkip("dns_error") from None
             if not addresses or not all(_is_public(item[4][0]) for item in addresses):
                 raise PolicyRejected("URL does not resolve to a public address")
             return

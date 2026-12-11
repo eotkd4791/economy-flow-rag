@@ -79,7 +79,8 @@ async def save_bars(dsn: str, bars: list[Bar]) -> int:
                 price_basis, open, high, low, close, volume, currency, source_url, collected_at,
                 content_sha256, corporate_action)
                 VALUES (%s,%s,%s,%s,'raw',%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
-                ON CONFLICT DO NOTHING""",
+                ON CONFLICT (instrument_key, provider, session_date, price_basis, content_sha256)
+                DO UPDATE SET collected_at=excluded.collected_at RETURNING (xmax = 0)""",
                 (
                     uuid4(),
                     bar.instrument_key,
@@ -97,7 +98,8 @@ async def save_bars(dsn: str, bars: list[Bar]) -> int:
                     bar.corporate_action,
                 ),
             )
-            created += cursor.rowcount
+            row = await cursor.fetchone()
+            created += bool(row and row[0])
     return created
 
 
