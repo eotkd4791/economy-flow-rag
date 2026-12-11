@@ -130,7 +130,8 @@ class PolicyTransport:
         cached = self._robots.get((host, user_agent))
         if cached and self.clock() - cached[0] < ROBOTS_TTL:
             return cached[1]
-        response = await self._get(f"https://{host}/robots.txt", policy, user_agent, 0, address)
+        robots_url = f"https://{urlsplit(url).netloc}/robots.txt"
+        response = await self._get(robots_url, policy, user_agent, 0, address)
         if response.status_code == 404:
             rules = RobotsRules("", user_agent)
         elif response.status_code == 200:
@@ -169,7 +170,7 @@ class PolicyTransport:
         extensions: dict[str, str] = {}
         if address:
             name = target.raw_host.decode("ascii")
-            headers |= {"Host": name, "Connection": "close"}
+            headers |= {"Host": f"[{name}]" if ":" in name else name, "Connection": "close"}
             extensions["sni_hostname"] = name
             target = target.copy_with(host=address)
         try:

@@ -172,3 +172,20 @@ async def test_manual_mode_connects_only_to_the_vetted_address(address: str, net
         assert item.headers["host"] == "rebind.test"
         assert item.extensions["sni_hostname"] == "rebind.test"
         assert item.headers["connection"] == "close"
+
+
+async def test_manual_mode_accepts_a_public_ipv6_literal() -> None:
+    requests: list[httpx.Request] = []
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(404 if request.url.path == "/robots.txt" else 200, content=b"ok")
+
+    client = transport(respond, Clock(), "2606:4700::1111")
+    fetched = await client.fetch("https://[2606:4700::1111]/a", None)
+    assert fetched.content == b"ok"
+    assert [str(item.url) for item in requests] == [
+        "https://[2606:4700::1111]/robots.txt",
+        "https://[2606:4700::1111]/a",
+    ]
+    assert {item.headers["host"] for item in requests} == {"[2606:4700::1111]"}
