@@ -1,0 +1,10 @@
+{"name": "Apple Inc.", "filings": {
+  "recent": {
+    "accessionNumber": ["0000320193-26-000010", "0000320193-26-000009"],
+    "filingDate": ["2026-01-30", "2026-01-29"],
+    "form": ["10-Q", "4"],
+    "primaryDocument": ["aapl-20251227.htm", "form4.xml"]},
+  "files": [
+    {"name": "CIK0000320193-submissions-001.json", "filingFrom": "2025-01-01", "filingTo": "2025-12-31"},
+    {"name": "CIK0000320193-submissions-002.json", "filingFrom": "2010-01-01", "filingTo": "2011-12-31"}
+  ]}}
