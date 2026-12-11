@@ -1,5 +1,7 @@
 # 기술 설계
 
+이 문서는 PDF 리포트 Q&A의 기본 설계다. 다중 출처 문서·시세·이슈·수집 확장은 [경제 확장 설계](economy-design.md)를 함께 본다.
+
 ## 책임과 데이터 흐름
 PDF manifest → 안전한 다운로드 → 페이지 추출 → 페이지 내부 청크 → 로컬 임베딩 → reports/report_chunks.
 질문 + thread checkpoint + 명시적 선호 → Gemini 독립 질의 해석 → PostgreSQL hybrid retrieval → 로컬 reranker → Gemini 구조화 답변 → 코드 출처 검증 → checkpoint + message request 결과.

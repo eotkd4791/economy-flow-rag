@@ -27,7 +27,8 @@ if size > 100 * 1024 * 1024:
 for wheel in Path('dist').glob('*.whl'):
     with zipfile.ZipFile(wheel) as archive:
         names = archive.namelist()
-        if not any(name.endswith('migrations/001_reports.sql') for name in names):
-            raise SystemExit('Wheel does not include SQL migrations')
+        for migration in Path('migrations').glob('*.sql'):
+            if f'stock_rag/migrations/{migration.name}' not in names:
+                raise SystemExit(f'Wheel does not include {migration.name}')
 print({'dist_bytes': size, 'wheel_migrations': 'present'})
 PY
