@@ -1,0 +1,132 @@
+import json
+from datetime import date
+from pathlib import Path
+
+import httpx
+import pandas
+import psycopg
+import pytest
+from economy import FakeModels
+from pydantic import ValidationError
+
+from stock_rag.collection import CollectionBusy, CollectionConfig, Collector
+from stock_rag.database import migrate
+from stock_rag.policy_transport import PolicyTransport
+from stock_rag.settings import Settings
+
+ROOT = Path(__file__).parents[1]
+FIXTURES = ROOT / "tests/fixtures/economy"
+SHIPPED = json.loads((ROOT / "data/sources.json").read_text())
+
+
+def reviewed_config() -> CollectionConfig:
+    """The shipped config with terms marked reviewed, for offline runs only."""
+    raw = json.loads(json.dumps(SHIPPED).replace('"unverified"', '"allowed"'))
+    return CollectionConfig.model_validate(raw)
+
+
+def settings(dsn: str, **keys: str) -> Settings:
+    values = {
+        "dart_api_key": "",
+        "ecos_api_key": "",
+        "fred_api_key": "",
+        "sec_user_agent": "",
+        **keys,
+    }
+    return Settings.model_validate({"database_url": dsn, **values})
+
+
+def respond(request: httpx.Request) -> httpx.Response:
+    if request.url.path == "/robots.txt":
+        return httpx.Response(404)
+    host, path = request.url.host, request.url.path
+    if host == "api.stlouisfed.org":
+        name = {
+            "/fred/series": "series.json",
+            "/fred/series/release": "release.json",
+            "/fred/release/dates": "release_dates.json",
+            "/fred/series/observations": "observations.json",
+        }[path]
+        return httpx.Response(200, content=(FIXTURES / "fred" / name).read_bytes())
+    if host == "www.federalreserve.gov":
+        return httpx.Response(500)
+    name = path.rsplit("/", 1)[1]
+    if host in ("data.sec.gov", "www.sec.gov"):
+        local = FIXTURES / "edgar" / (name if name.endswith(".json") else "filing.htm")
+        if "1045810" in name:
+            return httpx.Response(
+                200, json={"name": "NVIDIA", "filings": {"recent": EMPTY, "files": []}}
+            )
+        return httpx.Response(200, content=local.read_bytes())
+    return httpx.Response(200, content=b"<html></html>")
+
+
+EMPTY = {"accessionNumber": [], "filingDate": [], "form": [], "primaryDocument": []}
+
+
+def download(symbol: str, start: date, end: date) -> object:
+    return pandas.read_csv(FIXTURES / "market_us/yfinance.csv", index_col="date", parse_dates=True)
+
+
+def collector(dsn: str, **keys: str) -> Collector:
+    async def no_sleep(seconds: float) -> None:
+        return None
+
+    transport = PolicyTransport(
+        httpx.AsyncClient(transport=httpx.MockTransport(respond)), sleep=no_sleep
+    )
+    config = reviewed_config()
+    config.prices = [item for item in config.prices if item.provider == "yfinance"]
+    return Collector(
+        settings(dsn, **keys), config, ROOT / "data", FakeModels(), transport, download=download
+    )
+
+
+def test_shipped_config_is_unverified_and_rejects_blocked_domains() -> None:
+    config = CollectionConfig.model_validate(SHIPPED)
+    assert config.dart.policy.terms == "unverified"
+    assert all(item.policy.terms == "unverified" for item in config.prices)
+    blocked = json.loads(json.dumps(SHIPPED))
+    blocked["edgar"]["policy"]["allowed_hosts"] = ["seekingalpha.com"]
+    with pytest.raises(ValidationError, match="manual"):
+        CollectionConfig.model_validate(blocked)
+
+
+async def test_one_failure_does_not_stop_other_sources(empty_schema: str) -> None:
+    await migrate(empty_schema)
+    run = collector(empty_schema, fred_api_key="k", sec_user_agent="study me@example.org")
+    run.config.central_banks = run.config.central_banks[:1]
+    run.config.brokers = []
+    outcomes = {item.source_id: item for item in await run.run(until=date(2026, 1, 31))}
+    assert (outcomes["dart"].status, outcomes["dart"].reason) == ("skip", "missing_key")
+    assert outcomes["ecos"].reason == "missing_key"
+    assert (outcomes["fed"].status, outcomes["fed"].reason) == ("skip", "http_500")
+    assert outcomes["fred"].status == "success" and outcomes["fred"].created > 0
+    assert outcomes["edgar"].status == "success" and outcomes["edgar"].created == 1
+    assert outcomes["prices-yfinance"].status == "success"
+    async with await psycopg.AsyncConnection.connect(empty_schema) as connection:
+        cursor = await connection.execute("SELECT source_id FROM collection_cursors ORDER BY 1")
+        assert [row[0] for row in await cursor.fetchall()] == [
+            "edgar",
+            "fred",
+            "prices-yfinance",
+        ]
+        cursor = await connection.execute("SELECT origin FROM issues")
+        assert await cursor.fetchall() == [("disclosure",)]
+    again = {item.source_id: item for item in await run.run(until=date(2026, 1, 31))}
+    assert again["prices-yfinance"].created == 0
+
+
+async def test_broken_payload_fails_only_that_source(empty_schema: str) -> None:
+    await migrate(empty_schema)
+    run = collector(empty_schema, dart_api_key="k", fred_api_key="k")
+    outcomes = {item.source_id: item for item in await run.run(until=date(2026, 1, 31))}
+    assert outcomes["dart"].status == "failed" and outcomes["fred"].status == "success"
+
+
+async def test_overlapping_runs_are_refused(empty_schema: str) -> None:
+    await migrate(empty_schema)
+    async with await psycopg.AsyncConnection.connect(empty_schema, autocommit=True) as holder:
+        await holder.execute("SELECT pg_advisory_lock(190832)")
+        with pytest.raises(CollectionBusy):
+            await collector(empty_schema).run()

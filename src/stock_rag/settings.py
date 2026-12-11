@@ -18,6 +18,10 @@ class Settings(BaseSettings):
     embedding_dimension: int = Field(default=768, ge=768, le=768)
     http_timeout: float = Field(default=30, gt=0, le=120)
     max_retries: int = Field(default=2, ge=0, le=2)
+    dart_api_key: SecretStr = SecretStr("")
+    ecos_api_key: SecretStr = SecretStr("")
+    fred_api_key: SecretStr = SecretStr("")
+    sec_user_agent: str = ""
     market_provider_krx: Literal["pykrx", "fdr"] = "pykrx"
     market_provider_us: Literal["yfinance"] = "yfinance"
 

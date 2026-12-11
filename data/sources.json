@@ -1,0 +1,62 @@
+{
+  "dart": {
+    "policy": {"allowed_hosts": ["opendart.fss.or.kr"], "terms": "unverified"},
+    "corp_codes": ["00126380", "00164779"]
+  },
+  "edgar": {
+    "policy": {"allowed_hosts": ["data.sec.gov", "www.sec.gov"], "terms": "unverified"},
+    "companies": {"AAPL": 320193, "NVDA": 1045810}
+  },
+  "ecos": {
+    "policy": {"allowed_hosts": ["ecos.bok.or.kr"], "terms": "unverified"},
+    "series": []
+  },
+  "fred": {
+    "policy": {"allowed_hosts": ["api.stlouisfed.org"], "terms": "unverified"},
+    "series": ["CPIAUCSL", "UNRATE", "FEDFUNDS"]
+  },
+  "central_banks": [
+    {
+      "policy": {"allowed_hosts": ["www.federalreserve.gov"], "terms": "unverified"},
+      "bank": {
+        "provider": "fed",
+        "publisher": "Federal Reserve",
+        "language": "en",
+        "listing_url": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+        "link_pattern": "(pressreleases/monetary\\d{8}a|files/(monetary\\d{8}a\\d|fomcminutes\\d{8}))\\.(htm|pdf)$"
+      }
+    },
+    {
+      "policy": {"allowed_hosts": ["www.bok.or.kr"], "terms": "unverified"},
+      "bank": {
+        "provider": "bok",
+        "publisher": "한국은행",
+        "language": "ko",
+        "listing_url": "https://www.bok.or.kr/",
+        "link_pattern": "/portal/bbs/.*/view\\.do"
+      }
+    }
+  ],
+  "brokers": [
+    {
+      "provider": "hana",
+      "policy": {"allowed_hosts": ["www.hanaw.com", "file.hanaw.com"], "terms": "unverified"},
+      "manifest": "reports.json"
+    }
+  ],
+  "prices": [
+    {
+      "provider": "pykrx",
+      "policy": {"allowed_hosts": ["data.krx.co.kr"], "terms": "unverified"},
+      "upstream_url": "https://data.krx.co.kr/",
+      "instruments": ["KRX:005930", "KRX:000660", "KRX:005380"]
+    },
+    {
+      "provider": "yfinance",
+      "policy": {"allowed_hosts": ["query2.finance.yahoo.com"], "terms": "unverified"},
+      "upstream_url": "https://query2.finance.yahoo.com/v8/finance/chart/",
+      "instruments": ["US:AAPL", "US:NVDA"]
+    }
+  ],
+  "issues": []
+}

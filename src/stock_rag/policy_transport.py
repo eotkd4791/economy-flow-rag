@@ -78,6 +78,26 @@ class PolicyTransport:
             return Fetched(url, response.content, response.headers.get("content-type", ""))
         raise PolicySkip("too_many_redirects")
 
+    async def authorize(self, url: str, policy: SourcePolicy) -> None:
+        """Gate a library that sends its own requests: same checks and spacing, no download."""
+        try:
+            await self._check_target(url, policy)
+            rules = await self._robots_for(url, policy, USER_AGENT)
+            if not rules.allowed(url):
+                raise PolicySkip("robots_denied")
+        except PolicySkip as skip:
+            self._log(url, skip.reason, ())
+            raise
+        await self._wait(urlsplit(url).hostname or "", max(policy.min_interval, rules.crawl_delay))
+
+    async def _wait(self, host: str, interval: float) -> None:
+        group = "sec.gov" if host == "sec.gov" or host.endswith(".sec.gov") else host
+        if group in self._last:
+            wait = self._last[group] + interval - self.clock()
+            if wait > 0:
+                await self.sleep(wait)
+        self._last[group] = self.clock()
+
     async def _check_target(self, url: str, policy: SourcePolicy | None) -> None:
         parts = urlsplit(url)
         if parts.scheme != "https" or not parts.hostname or parts.username or parts.password:
@@ -118,14 +138,9 @@ class PolicyTransport:
         self, url: str, policy: SourcePolicy | None, user_agent: str, crawl_delay: float
     ) -> httpx.Response:
         host = urlsplit(url).hostname or ""
-        group = "sec.gov" if host == "sec.gov" or host.endswith(".sec.gov") else host
         interval = max(policy.min_interval if policy else 1.0, crawl_delay)
         for attempt in range(3):
-            if group in self._last:
-                wait = self._last[group] + interval - self.clock()
-                if wait > 0:
-                    await self.sleep(wait)
-            self._last[group] = self.clock()
+            await self._wait(host, interval)
             response = await self._send(url, user_agent, manual=policy is None)
             if response.status_code != 429:
                 return response

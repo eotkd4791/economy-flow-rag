@@ -5,7 +5,7 @@ from datetime import date
 from typing import Any
 
 from stock_rag.documents import DocumentInput, Instrument
-from stock_rag.sources import Fetch, build_document, html_sections
+from stock_rag.sources import Fetch, SourceError, build_document, html_sections, reject
 
 SUBMISSIONS = "https://data.sec.gov/submissions/"
 ARCHIVES = "https://www.sec.gov/Archives/edgar/data"
@@ -47,7 +47,11 @@ def parse_filing(
 
 
 async def collect_edgar(
-    fetch: Fetch, companies: dict[str, int], since: date, until: date
+    fetch: Fetch,
+    companies: dict[str, int],
+    since: date,
+    until: date,
+    rejected: list[str] | None = None,
 ) -> list[DocumentInput]:
     """`companies` maps a ticker to its CIK."""
     documents: list[DocumentInput] = []
@@ -62,5 +66,8 @@ async def collect_edgar(
             accession = filing["accessionNumber"].replace("-", "")
             url = f"{ARCHIVES}/{cik}/{accession}/{filing['primaryDocument']}"
             raw = (await fetch(url)).content
-            documents.append(parse_filing(raw, filing, cik, ticker, payload["name"]))
+            try:
+                documents.append(parse_filing(raw, filing, cik, ticker, payload["name"]))
+            except SourceError as error:
+                reject(rejected, error)
     return documents

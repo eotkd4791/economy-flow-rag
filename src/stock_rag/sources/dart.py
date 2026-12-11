@@ -13,7 +13,7 @@ from defusedxml.common import DefusedXmlException
 
 from stock_rag.collection_policy import PolicySkip
 from stock_rag.documents import DocumentInput, Instrument, Section
-from stock_rag.sources import Fetch, SourceError, build_document
+from stock_rag.sources import Fetch, SourceError, build_document, reject
 
 API = "https://opendart.fss.or.kr/api"
 VIEWER = "https://dart.fss.or.kr/dsaf001/main.do?rcpNo="
@@ -92,7 +92,12 @@ def parse_filing(filing: dict[str, str], raw: bytes) -> DocumentInput:
 
 
 async def collect_dart(
-    fetch: Fetch, key: str, corp_codes: list[str], since: date, until: date
+    fetch: Fetch,
+    key: str,
+    corp_codes: list[str],
+    since: date,
+    until: date,
+    rejected: list[str] | None = None,
 ) -> list[DocumentInput]:
     documents: list[DocumentInput] = []
     for corp_code in corp_codes:
@@ -112,6 +117,9 @@ async def collect_dart(
             for filing in filings:
                 query = urlencode({"crtfc_key": key, "rcept_no": filing["rcept_no"]})
                 raw = (await fetch(f"{API}/document.xml?{query}")).content
-                documents.append(parse_filing(filing, raw))
+                try:
+                    documents.append(parse_filing(filing, raw))
+                except SourceError as error:
+                    reject(rejected, error)
             page += 1
     return documents

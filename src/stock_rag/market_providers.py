@@ -133,4 +133,8 @@ def fetch_prices(
         }[provider]
     )
     frame = loader(provider_symbol(provider, instrument_key), start, end)
-    return normalize_prices(frame, provider, instrument_key, today)
+    prices = normalize_prices(frame, provider, instrument_key, today)
+    return Prices(
+        [bar for bar in prices.bars if start <= bar.session_date <= end],
+        [session for session in prices.missing if start <= session <= end],
+    )

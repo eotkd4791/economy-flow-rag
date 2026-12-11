@@ -18,6 +18,13 @@ class SourceError(Exception):
     """The provider answered with something that must not be stored as a document."""
 
 
+def reject(rejected: list[str] | None, error: SourceError) -> None:
+    """Record one bad document and continue, or raise when the caller collects nothing."""
+    if rejected is None:
+        raise error
+    rejected.append(str(error))
+
+
 def build_document(*, sections: list[Section], raw: bytes, **fields: Any) -> DocumentInput:
     if not sections:
         raise SourceError("Document has no readable text")

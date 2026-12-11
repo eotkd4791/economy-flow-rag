@@ -10,6 +10,7 @@ import pdfplumber
 from bs4 import BeautifulSoup
 from pydantic import BaseModel, ConfigDict
 
+from stock_rag.collection_policy import PolicySkip
 from stock_rag.documents import DocumentInput, Section
 from stock_rag.sources import (
     Fetch,
@@ -18,6 +19,7 @@ from stock_rag.sources import (
     html_published,
     html_sections,
     html_title,
+    reject,
 )
 
 MAX_PAGES = 200
@@ -89,19 +91,26 @@ def parse_publication(
 
 
 async def collect_central_bank(
-    fetch: Fetch, bank: Bank, since: date, until: date
+    fetch: Fetch, bank: Bank, since: date, until: date, rejected: list[str] | None = None
 ) -> tuple[list[DocumentInput], int]:
-    """Return documents in the window and how many links had no verifiable date."""
+    """Return documents in the window and how many links were skipped (denied or undated)."""
     documents: list[DocumentInput] = []
     undated = 0
     for url, link_text in discover((await fetch(bank.listing_url)).content, bank):
         published = date_in_url(url)
         if published and not since <= published <= until:
             continue
-        raw = (await fetch(url)).content
+        try:
+            raw = (await fetch(url)).content
+        except PolicySkip:
+            undated += 1
+            continue
         published = published or (None if raw.startswith(b"%PDF-") else html_published(raw))
         if published is None:
             undated += 1
         elif since <= published <= until:
-            documents.append(parse_publication(raw, url, link_text, bank, published))
+            try:
+                documents.append(parse_publication(raw, url, link_text, bank, published))
+            except SourceError as error:
+                reject(rejected, error)
     return documents, undated
