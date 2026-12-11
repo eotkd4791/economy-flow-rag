@@ -130,3 +130,22 @@ async def test_one_unreadable_publication_does_not_stop_the_others() -> None:
     )
     assert [item.published_at.day for item in documents] == [4]
     assert len(rejected) == 2
+
+
+async def test_an_impossible_meta_date_only_skips_that_page() -> None:
+    listing = (
+        b'<a href="/portal/bbs/view.do?nttId=1">bad</a><a href="/portal/bbs/view.do?nttId=2">ok</a>'
+    )
+    good = (FIXTURES / "bok_statement.html").read_bytes()
+
+    async def fetch(url: str) -> Fetched:
+        if url == BOK.listing_url:
+            return Fetched(url, listing, "")
+        bad = good.replace(b"2026-01-15", b"2026-02-30")
+        return Fetched(url, bad if url.endswith("nttId=1") else good, "")
+
+    documents, skipped = await collect_central_bank(
+        fetch, BOK, date(2026, 1, 1), date(2026, 3, 31), []
+    )
+    assert [item.published_at for item in documents] == [date(2026, 1, 15)]
+    assert skipped == 1

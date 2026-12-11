@@ -71,7 +71,12 @@ def html_published(raw: bytes) -> date | None:
     soup = BeautifulSoup(raw, "html.parser")
     meta = soup.find("meta", attrs={"property": "article:published_time"})
     value = str(meta.get("content", ""))[:10] if meta else ""
-    return date.fromisoformat(value) if re.fullmatch(r"\d{4}-\d{2}-\d{2}", value) else None
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+        return None
+    try:
+        return date.fromisoformat(value)
+    except ValueError:
+        return None
 
 
 def html_sections(raw: bytes) -> list[Section]:
