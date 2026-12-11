@@ -11,7 +11,7 @@ from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 import psycopg
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, field_validator
 
 from stock_rag.collection_policy import PolicySkip, SourcePolicy
 from stock_rag.document_ingestion import link_legacy_reports, publish_document
@@ -87,6 +87,11 @@ class IssueConfig(Strict):
     title: str
     source_url: str
     instruments: list[Instrument]
+
+    @field_validator("source_url")
+    @classmethod
+    def canonical_url(cls, value: str) -> str:
+        return normalize_url(value)
 
 
 class CollectionConfig(Strict):
@@ -317,7 +322,7 @@ class Collector:
                     "SELECT v.id::text FROM document_versions v JOIN documents d "
                     "ON d.id=v.document_id WHERE d.source_url=%s "
                     "ORDER BY v.current_seq DESC LIMIT 1",
-                    (normalize_url(issue.source_url),),
+                    (issue.source_url,),
                 )
                 found = await cursor.fetchone()
             if found:
@@ -352,41 +357,45 @@ class Collector:
                 "INSERT INTO collection_runs(id, status) VALUES (%s,'running')", (run_id,)
             )
             outcomes: list[Outcome] = []
-            for source_id, runner in self.runners().items():
-                if only and source_id != only:
-                    continue
-                previous = await (
-                    await db.execute(
-                        "SELECT last_success_at FROM collection_cursors WHERE source_id=%s",
-                        (source_id,),
+            status = "failed"
+            try:
+                for source_id, runner in self.runners().items():
+                    if only and source_id != only:
+                        continue
+                    previous = await (
+                        await db.execute(
+                            "SELECT last_success_at FROM collection_cursors WHERE source_id=%s",
+                            (source_id,),
+                        )
+                    ).fetchone()
+                    start = since or (
+                        previous[0].astimezone(KST).date() - OVERLAP
+                        if previous
+                        else until - INITIAL_LOOKBACK
                     )
-                ).fetchone()
-                start = since or (
-                    previous[0].astimezone(KST).date() - OVERLAP
-                    if previous
-                    else until - INITIAL_LOOKBACK
-                )
-                outcome = await self._run_source(source_id, runner, start, until)
-                outcomes.append(outcome)
-                values = asdict(outcome)
+                    outcome = await self._run_source(source_id, runner, start, until)
+                    outcomes.append(outcome)
+                    values = asdict(outcome)
+                    await db.execute(
+                        "INSERT INTO collection_source_results VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
+                        (run_id, *values.values()),
+                    )
+                    finished = outcome.status == "success" or outcome.reason == REJECTED
+                    if remember and finished:
+                        await db.execute(
+                            "INSERT INTO collection_cursors(source_id, last_success_at) "
+                            "VALUES (%s, %s) ON CONFLICT (source_id) "
+                            "DO UPDATE SET last_success_at=excluded.last_success_at",
+                            (source_id, datetime.combine(until, time(), KST)),
+                        )
+                await self._link_configured_issues()
+                if not any(item.status == "failed" for item in outcomes):
+                    status = "success"
+            finally:
                 await db.execute(
-                    "INSERT INTO collection_source_results VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
-                    (run_id, *values.values()),
+                    "UPDATE collection_runs SET status=%s, ended_at=now() WHERE id=%s",
+                    (status, run_id),
                 )
-                finished = outcome.status == "success" or outcome.reason == REJECTED
-                if remember and finished:
-                    await db.execute(
-                        "INSERT INTO collection_cursors(source_id, last_success_at) "
-                        "VALUES (%s, %s) ON CONFLICT (source_id) "
-                        "DO UPDATE SET last_success_at=excluded.last_success_at",
-                        (source_id, datetime.combine(until, time(), KST)),
-                    )
-            await self._link_configured_issues()
-            failed = any(item.status == "failed" for item in outcomes)
-            await db.execute(
-                "UPDATE collection_runs SET status=%s, ended_at=now() WHERE id=%s",
-                ("failed" if failed else "success", run_id),
-            )
         return outcomes
 
     async def _run_source(

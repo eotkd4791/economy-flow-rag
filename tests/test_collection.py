@@ -20,6 +20,9 @@ FIXTURES = ROOT / "tests/fixtures/economy"
 SHIPPED = json.loads((ROOT / "data/sources.json").read_text())
 
 
+ISSUE = {"issue_key": "config:1", "occurred_on": "2026-01-15", "title": "t", "instruments": []}
+
+
 def reviewed_config() -> CollectionConfig:
     """The shipped config with terms marked reviewed, for offline runs only."""
     raw = json.loads(json.dumps(SHIPPED).replace('"unverified"', '"allowed"'))
@@ -190,3 +193,28 @@ async def test_rejected_documents_are_counted_but_do_not_hold_the_cursor(
     (outcome,) = await collector(empty_schema).run(only="hana")
     assert (outcome.status, outcome.reason, outcome.failed) == ("failed", "rejected_documents", 3)
     assert await cursors(empty_schema) == [("hana", date(2026, 1, 31))]
+
+
+def test_a_bad_issue_url_is_rejected_when_the_config_loads() -> None:
+    raw = {**SHIPPED, "issues": [{**ISSUE, "source_url": "www.bok.or.kr/a"}]}
+    with pytest.raises(ValidationError, match="HTTPS"):
+        CollectionConfig.model_validate(raw)
+
+
+async def test_run_record_is_closed_when_issue_linking_fails(
+    empty_schema: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await migrate(empty_schema)
+    run = collector(empty_schema)
+
+    async def broken() -> None:
+        raise RuntimeError("link failed")
+
+    monkeypatch.setattr(run, "_link_configured_issues", broken)
+    with pytest.raises(RuntimeError):
+        await run.run(only="fred")
+    async with await psycopg.AsyncConnection.connect(empty_schema) as connection:
+        cursor = await connection.execute(
+            "SELECT status, ended_at IS NOT NULL FROM collection_runs"
+        )
+        assert await cursor.fetchall() == [("failed", True)]
