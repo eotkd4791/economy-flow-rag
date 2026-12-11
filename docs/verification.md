@@ -2,7 +2,7 @@
 
 ## 경제 RAG 확장 (2026-12-11)
 
-macOS Apple Silicon. 아래 출력은 코드 HEAD `73b9518`에 `check.sh` 변경만 더한 상태의 실행이다. 문서까지 넣고 다시 실행한 결과도 151 passed·skip 0이며 dist는 322,830 bytes다. 모든 수집 fixture는 synthetic이며 **실제 공급자 API·Gemini는 한 번도 호출하지 않았다.**
+macOS Apple Silicon. 아래 출력은 독립 리뷰 지적을 고친 코드 HEAD `c0af1a9`의 실행이다. 모든 수집 fixture는 synthetic이며 **실제 공급자 API·Gemini는 한 번도 호출하지 않았다.**
 
 ```bash
 TEST_DATABASE_URL=postgresql://stock_rag:local-rag-password@127.0.0.1:55432/stock_rag scripts/check.sh
@@ -12,16 +12,34 @@ TEST_DATABASE_URL=postgresql://stock_rag:local-rag-password@127.0.0.1:55432/stoc
 All checks passed!                       # ruff check
 72 files already formatted               # ruff format --check
 0 errors, 0 warnings, 0 informations     # pyright
-151 passed                               # pytest, skip 0
+165 passed                               # pytest, skip 0
 Successfully built dist/stock_report_rag-0.1.0.tar.gz
 Successfully built dist/stock_report_rag-0.1.0-py3-none-any.whl
-{'dist_bytes': 321891, 'wheel_migrations': 'present'}
+{'dist_bytes': 327482, 'wheel_migrations': 'present'}
 ```
 
-- 기본 실행은 Python 3.13.16. 같은 lock을 Python 3.12로 별도 환경에서 실행한 pytest도 151 passed다.
-- dist는 계획 시점 194,553 bytes에서 321,891 bytes로 늘었다(코드·테스트·fixture 추가). wheel은 71,927 bytes, 001–007 SQL을 모두 포함한다.
+- 기본 실행은 Python 3.13.16. 같은 lock을 Python 3.12로 별도 환경에서 실행한 pytest도 165 passed다.
+- dist는 계획 시점 194,553 bytes에서 327,482 bytes로 늘었다(코드·테스트·fixture 추가). wheel은 73,410 bytes, 001–008 SQL을 모두 포함한다.
 - `TEST_DATABASE_URL` 없이 `check.sh`를 실행하면 즉시 실패한다.
 - `stock-rag schedule`이 만든 plist는 `plutil -lint` OK. `launchctl` 등록은 하지 않았다.
+
+### 독립 리뷰 지적 수정
+
+`9deade5..8f39971`을 새 문맥의 reviewer가 검토해 11건을 지적했고 모두 수정했다. 각각 수정 전 실패하는 테스트를 확인했다.
+
+1. `--to`만 준 실행이 cursor를 갱신하던 문제
+2. FOMC 의사록의 회의일을 발행일로 쓰던 문제(자동 수집에서 제외)
+3. yfinance 분할 조정값을 비수정 가격으로 저장하던 문제
+4. 벤치마크 결측일이 거래일에서 빠지던 문제
+5. A→B→A 본문에서 B가 계속 검색되던 문제
+6. 문서 하나의 파싱 오류가 출처 전체를 중단하던 문제
+7. 수동 링크의 IP 검사가 접속 뒤에 이뤄지던 문제
+8. 빈 `User-agent:` group이 `*` 금지를 덮던 문제
+9. 잘못된 이슈 URL과 닫히지 않는 run 기록
+10. 설정 이슈의 정정이 반영되지 않던 문제
+11. 시세보다 최신인 이슈를 `no_base_session`으로 보고하던 문제
+
+수정분에 대한 재리뷰는 하지 않았다.
 
 ### 완료 조건별 증거
 
@@ -49,16 +67,18 @@ Successfully built dist/stock_report_rag-0.1.0-py3-none-any.whl
 | 사례에 지정한 출처·종목·날짜 필터 | 1.00 | 1.00 |
 | 필터 제거 | 1.00 | 0.93 |
 
-문서가 14건뿐이라 Recall@5는 변별력이 낮다. 실제 코퍼스의 교차 언어 품질을 뜻하지 않는다. 기존 19개 사례는 원본 PDF를 내려받지 않아 이번에는 다시 측정하지 않았다.
+아래 값은 수정 전 HEAD `21bbc49`에서 측정했다. 문서가 14건뿐이라 Recall@5는 변별력이 낮다. 실제 코퍼스의 교차 언어 품질을 뜻하지 않는다. 기존 19개 사례는 원본 PDF를 내려받지 않아 이번에는 다시 측정하지 않았다.
 
 ### 검증하지 않은 것과 알려진 한계
 
 - DART·EDGAR·ECOS·FRED·중앙은행·증권사·시세의 실제 응답 호환성. 특히 ECOS 경로·code, DART XML, 한국은행 게시판 URL은 미확인이다.
 - 각 사이트의 이용약관·robots. 배포 설정은 전부 `unverified`다.
-- 시세 라이브러리 내부 요청은 개별 정책 검사를 받지 않는다. FinanceDataReader `KRX:` 비수정 가격 여부, yfinance Close의 분할 조정 여부는 실데이터로 확인하지 않았다.
-- 수동 링크의 DNS rebinding은 응답의 접속 IP를 확인해 버리지만 요청 자체는 이미 전송된 뒤다.
-- 문서 본문이 A→B→A로 되돌아가면 검색은 B 버전을 최신으로 본다.
-- Docker 이미지 재빌드(신규 시세 의존성으로 커질 수 있음), launchd 실제 실행, Gemini 생성 평가, 독립 리뷰.
+- 시세 라이브러리 내부 요청은 개별 정책 검사를 받지 않는다. FinanceDataReader `KRX:` 비수정 가격 여부, yfinance의 분할 조정 동작은 실데이터로 확인하지 않았다.
+- 수동 링크의 IP 고정은 fake transport로 확인했다. 실제 TLS handshake는 시험하지 않았고, HTTPS proxy 환경에서는 인증서 검증이 실패한다.
+- yfinance 분할 역산은 synthetic fixture 기준이다. 실제 분할 종목으로 대조하지 않았다.
+- 거부한 문서는 cursor가 지나가므로 자동으로 다시 시도하지 않는다.
+- FOMC 의사록은 자동 수집하지 않는다.
+- Docker 이미지 재빌드(신규 시세 의존성으로 커질 수 있음), launchd 실제 실행, Gemini 생성 평가, 수정분의 재리뷰.
 
 ## PDF 리포트 Q&A (2026-11-16, 이전 기록)
 

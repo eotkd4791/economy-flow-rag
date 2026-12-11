@@ -30,7 +30,7 @@ DB는 실제 Postgres이며 테스트별 무작위 schema 생성·삭제만 한�
 | D8 | create_app(generator=fake, inference=fake, retriever=...)로 issue 질문에 원문 citation과 계산된 숫자·근거 bar IDs; 잘못된 quote·근거 없음·결측 등락. 기존 API 전체 및 legacy checkpoint·과거 request hash retry·새 필터 충돌 409. | `tests/test_issue_api.py`, `tests/test_api.py`, `tests/test_contracts.py`, `tests/test_gemini.py` |
 | D9 | Typer CliRunner+fake registry로 전체 adapter 실행, 중간 실패 후 계속, missing keys skip·요약 counts·exit code·cursor 실패 비전진·중복 run lock. plistlib로 weekdays 1..5/07:00/절대 경로·RunAtLoad=false 확인, KST 아닌 host 생성 실패. | `tests/test_collect_cli.py`, `tests/test_schedule.py`; `plutil -lint <generated.plist>` |
 | D10 | 외부 DNS/socket connect·connect_ex/async·httpx/requests/curl_cffi outbound를 실제 송신 전 실패시키는 sentinel. 테스트 DB loopback:55432와 event-loop 내부 AF_UNIX만 허용, 다른 localhost port도 거부. Gemini SDK 테스트는 MockTransport만 허용, 앱/평가는 fake generator 강제. | `tests/conftest.py`, `tests/test_network_guard.py`; 전체 pytest에서 autouse 적용 |
-| D11 | 빈 schema→migrate 두 번, 001–003 데이터→신규 migration, 기존 ID·checkpoint 보존. wheel에 모든 001–007 SQL 포함. DB 테스트 skip 0, 검사 전체 성공. | `tests/test_migrations.py`; `TEST_DATABASE_URL=... scripts/check.sh` |
+| D11 | 빈 schema→migrate 두 번, 001–003 데이터→신규 migration, 기존 ID·checkpoint 보존. wheel에 모든 001–008 SQL 포함. DB 테스트 skip 0, 검사 전체 성공. | `tests/test_migrations.py`; `TEST_DATABASE_URL=... scripts/check.sh` |
 | D12 | 실제 실행 HEAD·명령·통과/skip/error 수·artifact 크기·fixture/smoke/검색 측정 경계를 README/verification에 기록. 28 passed/mypy를 현재 검증 근거로 쓰지 않음. | `rg -n '28 passed|mypy|Pyright|skip|미측정' README.md docs/verification.md` 및 실제 로그 대조 |
 | D13 | 목적별 commit, refactor 분리·영어 subject, 브랜치와 remote 없음 확인, hook 정상 실행. | `git branch --show-current`; `git log --oneline`; `git status --short`; `git remote -v` |
 

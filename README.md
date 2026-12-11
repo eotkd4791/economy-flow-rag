@@ -111,6 +111,7 @@ uv run stock-rag schedule --output ~/Library/LaunchAgents/dev.holali.stock-rag.c
 
 - ECOS `series`는 비어 있다. 통계표·항목 code와 기간별 실제 발표일(`releases`)을 확인해 넣어야 하며, 발표일이 없는 관측치는 저장하지 않는다.
 - 한국은행 보고서의 `listing_url`·`link_pattern`은 확인 전 자리표시자다.
+- FOMC 의사록(minutes)은 자동 수집하지 않는다. URL의 날짜는 회의일이고 공개는 약 3주 뒤라 발행일을 알 수 없다. 필요하면 `collect-link`에 `published_at`을 지정해 넣는다.
 - `issues`에는 중앙은행·수동 문서의 이슈를 직접 등록한다: `issue_key`, `occurred_on`, `title`, `source_url`, `instruments`. DART·EDGAR 공시는 자동으로 이슈가 된다.
 - 시세 라이브러리(pykrx·FinanceDataReader·yfinance)는 내부 요청을 이 앱의 정책 transport로 보낼 수 없다. `allowed`로 바꾸면 선언한 upstream의 robots와 호출 간격만 확인하므로, 라이브러리가 실제로 접속하는 곳까지 검토한 뒤 켠다.
 - 요약의 출처별 상태는 success/failed/skip이다. 실패가 있으면 종료 코드 1, 설정 오류는 2다.

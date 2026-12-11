@@ -56,7 +56,19 @@ SourceAdapter는 discover(window)와 parse(payload, metadata)를 분리하며 pa
 ### 007_collection_runs.sql
 
 - `collection_runs(id uuid PK, started_at, ended_at, status)`와 `collection_source_results(run_id FK, source_id, status CHECK success/failed/skip, reason, created_count, unchanged_count, skipped_count, failed_count, PRIMARY KEY(run_id,source_id))`.
-- `collection_cursors(source_id PK, last_success_at, cursor jsonb)`: 출처 실패 시 cursor를 전진시키지 않는다. overlap window 재수집은 멱등 저장으로 처리한다. 전역 session advisory lock으로 중복 collect를 차단한다.
+- `collection_cursors(source_id PK, last_success_at, cursor jsonb)`: `--from`·`--to`·smoke가 없는 실행만 cursor를 실행 기준일로 갱신한다. 출처 실패 시에는 전진시키지 않되, 읽을 수 없는 문서만 거부한 실행은 `failed`·failed_count로 기록하고 전진한다(거부 URL은 log에 남으며 다시 받으려면 `--from`). overlap window 재수집은 멱등 저장으로 처리한다. 전역 session advisory lock으로 중복 collect를 차단한다.
+
+### 008_current_version.sql
+
+`document_versions.current_seq`는 URL이 마지막으로 제공한 버전을 나타낸다. 본문이 A→B→A로 돌아오면 새 행 없이 A의 current_seq만 올린다. 검색과 설정 이슈 연결은 version_no가 아니라 current_seq가 가장 큰 ready 버전을 고른다.
+
+### 시세 가격 기준
+
+yfinance의 OHLC·Volume은 `auto_adjust=False`여도 분할 조정값이다. 오늘까지의 `Stock Splits`를 함께 받아 각 거래일 이후의 분할 비율을 곱해(거래량은 나눠) 비수정 가격으로 저장한다(소수 4자리). 벤치마크의 가격 결측일도 거래일로 남겨 해당 구간을 `missing_benchmark`로 보고한다.
+
+### 수동 링크 접속
+
+한 번 해석해 public으로 확인한 IP에만 접속하고 Host header와 TLS SNI·인증서 검증에는 원래 이름을 쓴다. HTTPS proxy 환경에서는 인증서 검증이 실패해 수동 링크를 가져오지 못한다.
 
 ## 기존 저장·HTTP 호환성
 

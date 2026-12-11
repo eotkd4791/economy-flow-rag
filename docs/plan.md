@@ -1,6 +1,6 @@
 # 경제 RAG 구현 커밋 계획
 
-상태: 01–28 구현 완료(2026-12-11). 계획에 없던 커밋은 `docs(plan): keep live evaluation and gate price libraries on review`(23 다음)와 `fix(collection): keep late macro releases, splits and exact dates`(27 다음)다. 계획 산출물 커밋은 `docs(plan): define economy RAG spec, ADR and commit plan`이다. 이 파일 자체가 작업 checklist이며 별도 tasks/ 목록은 만들지 않는다. 브랜치는 `feat/economy-rag`, push 없음. 기존 HEAD는 `7795598`이며 작업 시작 시 clean 상태를 확인했다.
+상태: 01–28 구현 완료(2026-12-11). 계획에 없던 커밋은 `docs(plan): keep live evaluation and gate price libraries on review`(23 다음)와 `fix(collection): keep late macro releases, splits and exact dates`(27 다음)다. 28 다음에는 독립 리뷰 지적 11건의 `fix(...)` 커밋 10개와 문서 커밋을 추가했다. 계획 산출물 커밋은 `docs(plan): define economy RAG spec, ADR and commit plan`이다. 이 파일 자체가 작업 checklist이며 별도 tasks/ 목록은 만들지 않는다. 브랜치는 `feat/economy-rag`, push 없음. 기존 HEAD는 `7795598`이며 작업 시작 시 clean 상태를 확인했다.
 
 ## 순서와 gate
 

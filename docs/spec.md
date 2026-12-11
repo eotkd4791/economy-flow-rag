@@ -25,7 +25,7 @@ x.com, threads.net, threads.com, tossinvest.com, blog.naver.com, seekingalpha.co
 
 문서 입력은 source_url(원본 HTTPS URL), source_type, language(ko/en), published_at(발행일), collected_at(UTC 시각), content_sha256, title, publisher, 본문, instruments 목록을 필수로 갖는다. 거시 문서는 instruments=[]가 유효하지만 필드 생략은 오류다. KRX 코드는 6자리 문자열, 미국 종목은 시장과 ticker를 함께 식별한다. 발행일을 수집일로 추정하지 않으며 원문에 없으면 수동 metadata가 필요하다.
 
-source_type은 dart, edgar, ecos, fred, central_bank, brokerage_pdf, manual_html이다. provider는 bok/fed/hana 등 출처 기관을 별도 식별한다. 본문을 Unicode NFC·LF로 정규화한 UTF-8의 SHA-256을 사용하고 숫자·문장·표를 삭제하지 않는다. 추출된 본문, parser_version, raw_sha256도 남긴다. 같은 URL+같은 본문은 no-op, 본문 변경은 새 버전이며 과거 본문·citation은 보존한다. 서로 다른 URL의 같은 본문은 별도 문서다.
+source_type은 dart, edgar, ecos, fred, central_bank, brokerage_pdf, manual_html이다. provider는 bok/fed/hana 등 출처 기관을 별도 식별한다. 본문을 Unicode NFC·LF로 정규화한 UTF-8의 SHA-256을 사용하고 숫자·문장·표를 삭제하지 않는다. 추출된 본문, parser_version, raw_sha256도 남긴다. 같은 URL+같은 본문은 새 행을 만들지 않는다(이전 본문으로 되돌아가면 그 버전을 다시 현재 버전으로 표시), 본문 변경은 새 버전이며 과거 본문·citation은 보존한다. 서로 다른 URL의 같은 본문은 별도 문서다.
 
 매 수집 run에서 호스트별 robots를 확인하고 캐시 유효기간 내에만 재사용한다. terms 검토 기록·robots·도메인 최소 간격·User-Agent를 모든 요청과 redirect에 적용한다. 금지 경로는 skip 로그, 차단 도메인 자동 입력은 reject다. robots/terms 미확인·인증키 없음은 명시적 skip이며 허용으로 해석하지 않는다. 로그에는 비밀 query/path(API 키), 본문을 남기지 않는다. 상세 정책과 검증 근거는 ADR 0004를 따른다.
 
@@ -39,7 +39,7 @@ OHLCV는 종목·공급자·거래일·가격 기준별로 저장한다. 지표�
 
 ## 검색·Q&A 계약
 
-한·영 혼합 질문과 교차 언어 질문을 지원한다. 언어별 lexical 처리와 기존 multilingual embedding을 결합한다. source_types, instrument, published_from/to는 vector·keyword 후보 생성 전에 모두 적용한다. 기존 company_code는 KRX instrument 별칭이며 모순된 두 필터는 422다. 날짜는 문서 발행일 양끝 포함, 기본 검색은 URL별 최신 ready 버전이다.
+한·영 혼합 질문과 교차 언어 질문을 지원한다. "최신 버전"은 URL이 마지막으로 제공한 본문의 버전이다. 언어별 lexical 처리와 기존 multilingual embedding을 결합한다. source_types, instrument, published_from/to는 vector·keyword 후보 생성 전에 모두 적용한다. 기존 company_code는 KRX instrument 별칭이며 모순된 두 필터는 422다. 날짜는 문서 발행일 양끝 포함, 기본 검색은 URL별 최신 ready 버전이다.
 
 기존 메시지 필드 외에 source_types(선택 목록), instrument(예: KRX:005930, US:AAPL), issue_id(선택 UUID)를 추가한다. 이슈 질문은 issue_id가 있거나 검색된 문서에 연결된 이슈가 있을 때 해당 종목의 저장 시세로 수익률을 계산한다. 모델이 계산한 숫자는 사용하지 않는다. API의 additive market_moves 목록과 서버가 붙인 답변 숫자 문단에 horizon·기준/종료일·종목·지수·수익률·초과수익률·출처·결측 사유를 함께 제공한다. 근거 없는 답변에는 등락을 사실처럼 붙이지 않는다. fake generator로 원문 citation과 손계산 숫자가 한 응답에 있는지 검증한다.
 
