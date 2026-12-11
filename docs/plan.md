@@ -181,9 +181,9 @@ API 경계 commit 20·22·23은 파일 수가 많지만 계약·직렬화·OpenA
 
 ## 24. test(evaluation): cover cross-language economic questions
 
-- [ ] 목적/수용 조건: 19개 유지+14개 확장·정답 출처·로컬 측정 상태·실제 Gemini 차단을 제공한다.
+- [ ] 목적/수용 조건: 19개 유지+14개 확장·정답 출처·로컬 측정 상태를 제공한다. 수동 --live 경로는 유지하고 이번에는 실행하지 않는다.
 - 파일: `data/evaluation-economy.json`, `src/stock_rag/evaluation.py`, `src/stock_rag/cli.py`, `tests/test_evaluation.py`, `tests/fixtures/economy/evaluation/`
-- 추가 검증: 교차 언어·정답 위치·미측정·--live 거부. 위 focused 명령과 전체 gate를 통과한다.
+- 추가 검증: 교차 언어·정답 위치·미측정. 위 focused 명령과 전체 gate를 통과한다.
 - 진척 기준: D7 D10.
 
 ## 25. feat(collection): coordinate isolated source runs
@@ -226,7 +226,7 @@ API 경계 commit 20·22·23은 파일 수가 많지만 계약·직렬화·OpenA
 
 ## 위험과 미확인 사실
 
-정확한 외부 정책·endpoint·무료 quota·라이브러리 버전 조합의 미확인 목록은 ADR 0004가 원본이다. 실제 발표일이 없는 통계는 잘못된 날짜를 넣지 않고 skip한다. 공급자 요청을 정책 transport로 제어할 수 없으면 자동 실행은 skip하되 adapter fixture 지원은 유지한다. 데이터 부족으로 20거래일 수익률이 unavailable인 상태와 구현 누락을 구별한다. 기존 모델의 실제 교차 언어 품질은 로컬 평가 전까지 미측정이다.
+정확한 외부 정책·endpoint·무료 quota·라이브러리 버전 조합의 미확인 목록은 ADR 0004가 원본이다. 실제 발표일이 없는 통계는 잘못된 날짜를 넣지 않고 skip한다. 시세 라이브러리 내부 요청은 정책 transport로 제어할 수 없으므로 terms 검토를 승인한 provider만 실행한다(economy-design 참조). 데이터 부족으로 20거래일 수익률이 unavailable인 상태와 구현 누락을 구별한다. 기존 모델의 실제 교차 언어 품질은 로컬 평가 전까지 미측정이다.
 
 ## 계획 단계 검증 기록 (2026-12-11)
 

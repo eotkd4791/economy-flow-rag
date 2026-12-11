@@ -59,7 +59,7 @@ DB는 실제 Postgres이며 테스트별 무작위 schema 생성·삭제만 한�
 uv run stock-rag evaluate --fixture data/evaluation-economy.json --output data/evaluation-results-economy.json
 ```
 
-평가의 기존 `--live`는 경제 RAG 작업에서 실행 금지이며 구현 시 명시적 오류로 차단한다. evaluation의 generator는 주입받은 fake만 허용한다. 로컬 모델 평가는 외부 API 네트워크 허용과 다르며 pytest 밖에서 별도로 수행한다. 외부 데이터 smoke는 미래 수동 명령 `stock-rag collect --source SOURCE_ID --smoke --maximum 1`로만 실행하고 이번에는 실행하지 않는다. 이 명령도 같은 policy 경계를 통과하며 Gemini는 사용하지 않는다.
+평가의 기존 `--live`는 수동 사용을 위해 유지하되 경제 RAG 작업과 테스트에서는 실행하지 않는다. 테스트는 네트워크 guard로 실제 Gemini 송신을 차단한다. 로컬 모델 평가는 외부 API 네트워크 허용과 다르며 pytest 밖에서 별도로 수행한다. 외부 데이터 smoke는 미래 수동 명령 `stock-rag collect --source SOURCE_ID --smoke --maximum 1`로만 실행하고 이번에는 실행하지 않는다. 이 명령도 같은 policy 경계를 통과하며 Gemini는 사용하지 않는다.
 
 ## 구현 전 기준선
 
