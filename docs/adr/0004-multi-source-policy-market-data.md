@@ -1,0 +1,39 @@
+# ADR 0004: 정책을 확인한 다중 출처와 시세를 버전으로 연결한다
+
+- 상태: 구현 계획으로 채택 (2026-12-11). D1–D13은 확정이며 실제 네트워크 활성화는 별도 smoke 범위다.
+- 맥락: 기존 reports는 KRX 기업 하나·PDF 페이지·파일 해시를 전제로 한다. 경제 문서는 종목이 없거나 여러 개이며 HTML·시계열·수정 공시를 포함한다. 공개 문서나 무료 라이브러리라는 사실만으로 자동 수집·재이용을 허용할 수 없다.
+- 결정: 기존 API/Protocol/ingestion-retrieval-inference 분리를 유지하고 문서 버전·index·종목 연결·시세/거시·이슈를 추가 테이블로 분리한다. 원본 URL+본문 해시는 문서 중복 기준, processing_version은 index 기준이다. 이전 migration과 대화 데이터를 바꾸지 않는다. D2–D9 상세 계약은 spec과 economy-design을 따른다.
+- 정책 결정: 공통 transport에서 robots·도메인 간격·실제 연락처 User-Agent·terms allowlist를 집행한다. unknown은 skip, 명시적 차단은 reject다. robots 허용만으로 terms 승인으로 간주하지 않는다. 수동 URL도 접근 금지를 우회하지 않는다. 본문은 로컬 검색용으로만 보존하고 외부 배포하지 않는다.
+- 시세 결정: FinanceDataReader/pykrx/yfinance를 별도 provider adapter로 지원한다. 명시적으로 선택한 provider의 비수정 일별 OHLCV를 사용하고 provider를 조용히 바꾸지 않는다. KOSPI/S&P500 price index와 같은 날짜의 가격수익률을 비교한다. corporate action·결측·미성숙 horizon은 null로 표시한다. 수익률은 코드로 계산하고 모델이 만든 숫자를 근거로 저장하지 않는다.
+- 대안: 기존 reports 제약을 바로 완화하면 checkpoint·PDF 경로를 동시에 바꿔야 한다. 테이블을 추가하고 bridge하면 저장량은 늘지만 기존 API를 검증하며 점진 전환할 수 있다. 범용 crawler는 정책 검증 범위를 무제한으로 넓히므로 source registry와 단건 수동 입력을 택한다. 시세와 문서를 하나의 text chunk로만 저장하면 거래일·단위·수정치 계산을 재현하기 어려워 별도 정규 모델을 택한다. 자동 LLM 이슈 추출은 fixture 기반 결정적 검증과 맞지 않아 구조화 metadata·검토된 mapping을 사용한다.
+- 결과: 공급자별 정책과 fixture 유지비가 추가된다. API 키나 정책 확인이 없으면 adapter는 구현되어도 live 데이터는 채워지지 않는다. 이는 완료 기준 축소가 아니며 offline 테스트 완료와 live 미검증을 분리해 보고한다. ADR 0001의 로컬 모델·Postgres와 ADR 0002의 HTTP 경계, ADR 0003의 Protocol·checkpoint 보존은 유지한다. ADR 0003의 당시 작업 범위였던 migration/코퍼스 변경 없음은 이번 확장에 한해 대체한다.
+
+## 정책 실행 규칙
+
+도메인 기본 최소 간격은 1초(프로젝트 보수적 설정)이며 공식 제한·robots Crawl-delay·설정값 중 가장 긴 간격을 적용한다. SEC 호스트들은 동일 limiter 그룹으로 묶는다. 재시도·pagination·redirect·robots 요청도 예산에 포함한다. 429 Retry-After를 지키고 최대 2회만 재시도하며 401/403·DART quota 오류는 우회하지 않는다. robots는 호스트별 run당 한 번 가져오며 최대 24시간 캐시, timeout/5xx/파싱 실패/401/403은 fail closed, 404는 robots 규칙 없음으로 처리하되 terms 검토는 여전히 필수다.
+
+공식 HTTPS host만 자동 등록하며 redirect마다 host·경로·정책을 다시 검사한다. 수동 URL은 public IP만 허용하고 DNS 재해석·redirect 시 private/loopback/link-local·credential URL을 거부한다. 크기/시간/redirect 상한과 PDF magic 검사를 기존 경로에서 유지한다. DART ZIP은 경로 탈출·압축 해제 크기·entry 수를 제한하고 XML 외부 entity를 막는다.
+
+## 공식 자료 확인 기록
+
+2026-12-11 웹으로 확인했다. 아래는 기능·정책의 근거이며 실제 데이터 다운로드 smoke는 하지 않았다. 접근 실패는 허가가 아니며 `unverified`다. 정책 snapshot은 live 활성화 직전에 다시 확인한다.
+
+| 대상 | 확인한 사실·구현 입력 | 미확인과 처리 |
+| --- | --- | --- |
+| [SEC API](https://www.sec.gov/search-filings/edgar-application-programming-interfaces) | 인증키 없는 submissions JSON, `https://data.sec.gov/submissions/CIK##########.json`; primaryDocument를 Archives 공시 본문으로 연결한다. | 실제 응답·CIK/ticker mapping은 fixture 후 수동 smoke. |
+| [SEC fair access](https://www.sec.gov/about/webmaster-frequently-asked-questions) | 최대 10 requests/sec, 조직명·연락처가 있는 User-Agent 예시. 내부 기본 1 request/sec는 공식 상한보다 보수적이다. | 연락처 미설정은 skip. |
+| [SEC robots](https://www.sec.gov/robots.txt) | robots 문서와 경로별 Disallow 존재 확인. | data.sec.gov robots는 도구 접근 실패(unverified), www 정책을 다른 host에 복사하지 않는다. |
+| [DART 원문 가이드](https://opendart.fss.or.kr/guide/detail.do?apiGrpCd=DS001&apiId=2019003), [공시 검색 가이드](https://engopendart.fss.or.kr/guide/detail.do?apiGrpCd=DE001&apiId=AE00001) | 공시 API와 호출 제한 오류 020 확인. 구현 대상은 list.json 검색, document.xml 원문 ZIP/XML이다. | 한국어 list 상세 접근 실패, 정확한 무료 quota·endpoint payload는 unverified; 20,000/day 등을 확정값으로 쓰지 않는다. |
+| [DART 약관](https://opendart.fss.or.kr/intro/terms.do) | 공식 약관 위치 확인. | 조항 전체·robots 읽기 실패, 재이용/저장 범위 검토 완료로 간주하지 않는다. |
+| [ECOS Open API](https://ecos.bok.or.kr/api/) | 인증키 신청과 통계 Open API 제공 확인. | StatisticSearch/StatisticTableList/StatisticItemList의 정확한 path template·row limit·quota·이용약관·robots는 unverified. 금리/물가/환율/주택가격 series code는 검토된 catalog fixture에서 설정하고 추측하지 않는다. |
+| [FRED observations](https://fred.stlouisfed.org/docs/api/fred/series_observations.html) | `https://api.stlouisfed.org/fred/series/observations`와 api_key, observation/realtime 기간 제공. 단위·주기는 series metadata, 발표일은 release metadata와 연결한다. | realtime_start를 실제 발표일로 무조건 간주하지 않는다. series별 발표일 연결 검증이 필요하다. |
+| [FRED 오류](https://fred.stlouisfed.org/docs/api/fred/errors.html), [약관](https://fred.stlouisfed.org/docs/api/terms_of_use.html) | 120 requests/min 초과 429 안내, API key 요구·한도 변경 가능·일부 series 제3자 권리·비보증 고지 요구 확인. README/CLI 도움말에 요구 고지를 넣는다. | robots는 fred host 접근 실패, api.stlouisfed.org도 별도 확인 필요. series별 권리는 자동 허용하지 않는다. |
+| [Fed FOMC](https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm), [Disclaimer](https://www.federalreserve.gov/disclaimer.htm) | 공식 성명·의사록 HTML/PDF 링크 확인, 정확성·제3자 권리 무보증 안내 확인. | robots·정확한 수집 rate 상한 unverified. 개별 첨부물 권리 확인 필요. |
+| [BOK](https://www.bok.or.kr/), [BOK robots](https://www.bok.or.kr/robots.txt) | 공식 한국은행 사이트를 registry 기준 host로 삼는다. | robots 접근 실패, 보고서 게시판 discovery URL·공공누리/저작권·rate limit은 unverified. 사이트 전체를 일괄 허용하지 않는다. |
+| [FinanceDataReader](https://github.com/FinanceData/FinanceDataReader), [pykrx](https://github.com/sharebook-kr/pykrx) | 설치명 finance-datareader, pykrx와 시장 데이터 접근 라이브러리 존재 확인. | KRX/Naver 등 실제 upstream 정책·rate·Python 조합은 unverified. 라이브러리 라이선스가 데이터 사용권을 대신하지 않는다. |
+| [yfinance](https://github.com/ranaroussi/yfinance) | 설치명 yfinance, 교육/연구 목적·개인 사용 안내, 자동 조정 기본값 안내 확인. auto_adjust=False를 명시한다. | Yahoo 약관·robots·안정된 quota·HTTP session 주입 가능 버전은 unverified. 내부 native transport도 정책 검증 대상. |
+| 하나증권 및 다른 국내 증권사 | 기존 data/reports.json 원본 경로를 보존하고 provider별 registry로 일반화한다. | 현재 robots·이용약관·자동 discovery 허용 범위 unverified. 수동 manifest URL이라도 자동 run에서는 정책 검사한다. |
+
+## 남은 확인 사항
+
+구현을 시작하기 위한 질문은 없다. API 키/SEC 연락처, ECOS series catalog와 발표 일정, BOK·증권사 discovery/terms, 시세 upstream 권리와 HTTP 주입 가능 버전은 live 활성화 전에 확인한다. 미확인 API 계약의 fixture는 `synthetic`이라고 표시하며 실서비스 호환 검증으로 보고하지 않는다. 자동 수집을 허용하려고 unknown을 true로 바꾸지 않는다.
