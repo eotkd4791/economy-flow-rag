@@ -10,7 +10,9 @@ from stock_rag.answer_validation import normalize as normalize
 from stock_rag.answer_validation import validate_answer as validate_answer
 from stock_rag.domain import Evidence, HistoryMessage
 from stock_rag.interfaces import Generator as Generator
+from stock_rag.interfaces import MarketContext
 from stock_rag.interfaces import Retriever as Retriever
+from stock_rag.market_context import describe_moves
 from stock_rag.models import MessageInput, Preferences
 from stock_rag.workflow_state import (
     AnswerPayload,
@@ -26,7 +28,10 @@ logger = logging.getLogger(__name__)
 
 
 def build_workflow(
-    generator: Generator, retriever: Retriever, checkpointer: AsyncPostgresSaver
+    generator: Generator,
+    retriever: Retriever,
+    checkpointer: AsyncPostgresSaver,
+    market_context: MarketContext | None = None,
 ) -> CompiledStateGraph[State, None, TurnInput, State]:
     async def resolve(state: TurnInput) -> StateUpdate:
         started = time.monotonic()
@@ -80,6 +85,15 @@ def build_workflow(
             )
         request_id = str(state["message"]["request_id"])
         response: AnswerPayload = {**result, "request_id": request_id}
+        if market_context and response["status"] == "answered":
+            cited = {citation["chunk_id"] for citation in response["citations"]}
+            moves = await market_context(
+                MessageInput.model_validate(state["message"]),
+                [item for item in documents if item.chunk_id in cited],
+            )
+            if moves:
+                response["answer"] += "\n\n" + describe_moves(moves)
+                response["market_moves"] = [move.model_dump(mode="json") for move in moves]
         history: list[HistoryMessage] = state.get("history", [])[-6:] + [
             {"role": "user", "content": state["question"]},
             {"role": "assistant", "content": response["answer"][:6000]},

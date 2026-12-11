@@ -5,6 +5,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from stock_rag.documents import SourceType
+from stock_rag.issue_returns import MarketMove
 
 
 class Preferences(BaseModel):
@@ -71,6 +72,7 @@ class Answer(BaseModel):
     answer: str
     citations: list[Citation]
     request_id: UUID
+    market_moves: list[MarketMove] = []
 
 
 class SourceReference(BaseModel):

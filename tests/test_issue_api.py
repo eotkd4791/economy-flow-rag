@@ -1,0 +1,158 @@
+from collections.abc import AsyncIterator
+from datetime import date, timedelta
+from decimal import Decimal
+from uuid import uuid4
+
+import httpx
+from economy import FakeModels, document
+from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+
+from stock_rag.api import create_app
+from stock_rag.database import migrate
+from stock_rag.document_ingestion import publish_document
+from stock_rag.documents import Instrument
+from stock_rag.domain import Evidence, HistoryMessage
+from stock_rag.issues import link_issue
+from stock_rag.market_data import Bar, save_bars, save_calendar
+from stock_rag.models import AnswerDraft, CitationDraft, Preferences
+from stock_rag.settings import Settings
+
+TOKEN = "alice-test-token-0000000000000000"
+APPLE = Instrument(market="US", symbol="AAPL")
+SESSIONS = [date(2026, 1, 16)] + [
+    day
+    for day in (date(2026, 1, 20) + timedelta(days=offset) for offset in range(31))
+    if day.weekday() < 5
+][:20]
+STOCK = {0: 100, 1: 110, 5: 90, 20: 120}
+INDEX = {0: 1000, 1: 1020, 5: 1050, 20: 1100}
+
+
+class Models(FakeModels):
+    async def health(self) -> bool:
+        return True
+
+    async def aclose(self) -> None:
+        return None
+
+
+class Generator:
+    status = "answered"
+
+    async def resolve(self, question: str, history: list[HistoryMessage]) -> str:
+        return question
+
+    async def answer(
+        self,
+        question: str,
+        evidence: list[Evidence],
+        preferences: Preferences,
+        repair: bool = False,
+    ) -> AnswerDraft:
+        if self.status != "answered":
+            return AnswerDraft(status="insufficient_evidence", answer="", citations=[])
+        return AnswerDraft(
+            status="answered",
+            answer="매출이 늘었습니다.",
+            citations=[CitationDraft(chunk_id=evidence[0].chunk_id, quote="iPhone demand")],
+        )
+
+
+def bar(key: str, session: date, close: int) -> Bar:
+    price = Decimal(close)
+    return Bar(
+        instrument_key=key,
+        provider="yfinance",
+        session_date=session,
+        open=price,
+        high=price,
+        low=price,
+        close=price,
+        currency="USD",
+        source_url="https://finance.yahoo.com/",
+    )
+
+
+async def seed(dsn: str, with_prices: bool = True) -> str:
+    await migrate(dsn)
+    async with AsyncPostgresSaver.from_conn_string(dsn) as saver:
+        await saver.setup()
+    filing = document(
+        "Net sales increased because iPhone demand was higher.",
+        source_url="https://www.sec.gov/a.htm",
+        source_type="edgar",
+        provider="sec",
+        language="en",
+        instruments=[APPLE],
+    )
+    published = await publish_document(dsn, Models(), filing)
+    if with_prices:
+        await save_bars(
+            dsn,
+            [
+                bar(key, session, closes.get(number, closes[0]))
+                for key, closes in (("US:AAPL", STOCK), ("INDEX:SP500", INDEX))
+                for number, session in enumerate(SESSIONS)
+            ],
+        )
+        await save_calendar(dsn, "yfinance", "US", SESSIONS[0], SESSIONS[-1], SESSIONS)
+    return await link_issue(
+        dsn,
+        issue_key="sec:1",
+        occurred_on=date(2026, 1, 17),
+        title="Apple 10-Q",
+        origin="disclosure",
+        version_id=published.version_id,
+        instruments=[APPLE],
+    )
+
+
+async def client_for(dsn: str, generator: Generator) -> AsyncIterator[httpx.AsyncClient]:
+    settings = Settings(database_url=dsn, auth_tokens={TOKEN: "alice"})
+    app = create_app(settings, generator=generator, inference=Models())
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app),
+            base_url="http://test",
+            headers={"Authorization": f"Bearer {TOKEN}"},
+        ) as client:
+            yield client
+
+
+async def ask(client: httpx.AsyncClient, **body: str) -> tuple[str, dict]:
+    path = f"/threads/{(await client.post('/threads')).json()['id']}/messages"
+    payload = {"request_id": str(uuid4()), "question": "애플 실적 이슈와 등락은?", **body}
+    result = await client.post(path, json=payload)
+    assert result.status_code == 200, result.text
+    return path, {**result.json(), "sent": payload}
+
+
+async def test_answer_carries_citation_and_computed_moves(empty_schema: str) -> None:
+    issue_id = await seed(empty_schema)
+    async for client in client_for(empty_schema, Generator()):
+        path, answer = await ask(client)
+        assert answer["citations"][0]["source_url"] == "https://www.sec.gov/a.htm"
+        assert answer["citations"][0]["locator"] == "section 1"
+        moves = answer["market_moves"]
+        assert [Decimal(move["excess_pct_point"]) for move in moves] == [8, -15, 10]
+        assert all(move["issue_id"] == issue_id and len(move["bar_ids"]) == 4 for move in moves)
+        assert "+10.00%, INDEX:SP500 +2.00%, 초과 +8.00%p" in answer["answer"]
+        await save_bars(empty_schema, [bar("US:AAPL", SESSIONS[1], 150)])
+        sent = answer.pop("sent")
+        assert (await client.post(path, json=sent)).json() == answer
+        _, explicit = await ask(client, issue_id=issue_id, instrument="US:AAPL")
+        assert Decimal(explicit["market_moves"][0]["return_pct"]) == 50
+        _, unrelated = await ask(client, issue_id=str(uuid4()))
+        assert "market_moves" not in unrelated
+
+
+async def test_missing_prices_are_null_and_abstention_has_no_moves(empty_schema: str) -> None:
+    await seed(empty_schema, with_prices=False)
+    generator = Generator()
+    async for client in client_for(empty_schema, generator):
+        _, answer = await ask(client)
+        assert {move["return_pct"] for move in answer["market_moves"]} == {None}
+        assert "산출 불가(no_base_session)" in answer["answer"]
+        generator.status = "insufficient_evidence"
+        _, abstained = await ask(client)
+        assert "market_moves" not in abstained and "거래일" not in abstained["answer"]

@@ -13,7 +13,8 @@ from stock_rag.database import Database
 from stock_rag.domain import Evidence
 from stock_rag.gemini import Gemini
 from stock_rag.inference import LocalInference
-from stock_rag.interfaces import Generator, Retriever, RuntimeInference
+from stock_rag.interfaces import Generator, MarketContext, Retriever, RuntimeInference
+from stock_rag.market_context import stored_market_context
 from stock_rag.models import MessageInput
 from stock_rag.retrieval import retrieve
 from stock_rag.settings import Settings
@@ -33,6 +34,7 @@ def create_lifespan(
     generator: Generator | None,
     inference: RuntimeInference | None,
     retriever: Retriever | None,
+    market_context: MarketContext | None = None,
 ) -> Callable[[FastAPI], AbstractAsyncContextManager[None]]:
 
     @asynccontextmanager
@@ -69,7 +71,12 @@ def create_lifespan(
             async with AsyncPostgresSaver.from_conn_string(config.database_url) as saver:
                 app.state.runtime = Runtime(
                     Database(config.database_url),
-                    build_workflow(selected_generator, retriever or search, saver),
+                    build_workflow(
+                        selected_generator,
+                        retriever or search,
+                        saver,
+                        market_context or stored_market_context(config),
+                    ),
                     saver,
                     local,
                 )

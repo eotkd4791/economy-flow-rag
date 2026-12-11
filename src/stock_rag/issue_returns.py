@@ -28,6 +28,9 @@ class MarketMove(BaseModel):
     source_url: str | None = None
     bar_ids: list[str] = []
     calculation_version: str = CALCULATION_VERSION
+    issue_id: str | None = None
+    issue_title: str | None = None
+    issue_date: date | None = None
 
 
 def compute_moves(

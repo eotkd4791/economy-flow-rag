@@ -1,4 +1,5 @@
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -17,6 +18,8 @@ class Settings(BaseSettings):
     embedding_dimension: int = Field(default=768, ge=768, le=768)
     http_timeout: float = Field(default=30, gt=0, le=120)
     max_retries: int = Field(default=2, ge=0, le=2)
+    market_provider_krx: Literal["pykrx", "fdr"] = "pykrx"
+    market_provider_us: Literal["yfinance"] = "yfinance"
 
     @field_validator("auth_tokens")
     @classmethod

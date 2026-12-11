@@ -2,6 +2,7 @@ from collections.abc import Awaitable, Callable
 from typing import Protocol
 
 from stock_rag.domain import Evidence, HistoryMessage
+from stock_rag.issue_returns import MarketMove
 from stock_rag.models import AnswerDraft, MessageInput, Preferences
 
 
@@ -23,6 +24,9 @@ class Generator(QuestionResolver, AnswerGenerator, Protocol): ...
 
 
 Retriever = Callable[[str, MessageInput], Awaitable[list[Evidence]]]
+
+
+MarketContext = Callable[[MessageInput, list[Evidence]], Awaitable[list[MarketMove]]]
 
 
 class EmbeddingIdentity(Protocol):

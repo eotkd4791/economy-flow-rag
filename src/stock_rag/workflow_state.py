@@ -1,4 +1,4 @@
-from typing import Literal, NotRequired, TypedDict
+from typing import Any, Literal, NotRequired, TypedDict
 
 from stock_rag.domain import Evidence, HistoryMessage
 from stock_rag.models import AnswerDraft, MessageInput, Preferences
@@ -68,6 +68,7 @@ class ValidatedAnswer(TypedDict):
 
 class AnswerPayload(ValidatedAnswer):
     request_id: str
+    market_moves: NotRequired[list[dict[str, Any]]]
 
 
 class EmptyPayload(TypedDict):
