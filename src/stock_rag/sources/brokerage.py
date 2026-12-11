@@ -10,7 +10,14 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from stock_rag.documents import DocumentInput, Instrument, Section
 from stock_rag.ingestion import extract_pages
-from stock_rag.sources import Fetch, SourceError, build_document, detect_language
+from stock_rag.sources import (
+    DOCUMENT_ERRORS,
+    Fetch,
+    SourceError,
+    build_document,
+    detect_language,
+    reject,
+)
 
 
 class BrokerReport(BaseModel):
@@ -55,12 +62,18 @@ def parse_brokerage(raw: bytes, report: BrokerReport, provider: str) -> Document
 
 
 async def collect_brokerage(
-    fetch: Fetch, provider: str, reports: list[BrokerReport]
+    fetch: Fetch,
+    provider: str,
+    reports: list[BrokerReport],
+    rejected: list[str] | None = None,
 ) -> list[DocumentInput]:
     documents: list[DocumentInput] = []
     for report in reports:
-        if not urlsplit(report.source_url).path.lower().endswith(".pdf"):
-            raise SourceError("Brokerage source URL must be a PDF")
-        raw = (await fetch(report.source_url)).content
-        documents.append(parse_brokerage(raw, report, provider))
+        try:
+            if not urlsplit(report.source_url).path.lower().endswith(".pdf"):
+                raise SourceError("Brokerage source URL must be a PDF")
+            raw = (await fetch(report.source_url)).content
+            documents.append(parse_brokerage(raw, report, provider))
+        except DOCUMENT_ERRORS as error:
+            reject(rejected, report.source_url, error)
     return documents

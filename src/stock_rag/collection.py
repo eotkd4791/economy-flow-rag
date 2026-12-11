@@ -32,6 +32,7 @@ from stock_rag.sources.fred import collect_fred
 
 logger = logging.getLogger(__name__)
 LOCK_ID = 190832
+REJECTED = "rejected_documents"
 KST = ZoneInfo("Asia/Seoul")
 OVERLAP = timedelta(days=7)
 INITIAL_LOOKBACK = timedelta(days=30)
@@ -263,10 +264,12 @@ class Collector:
     def _broker(self, config: BrokerConfig) -> Runner:
         async def run(outcome: Outcome, since: date, until: date) -> None:
             reports = load_manifest(self.config_dir / config.manifest)
+            rejected: list[str] = []
             documents = await collect_brokerage(
-                self._fetch(config.policy), config.provider, reports[: self.maximum]
+                self._fetch(config.policy), config.provider, reports[: self.maximum], rejected
             )
             await self._publish(outcome, documents)
+            outcome.failed = len(rejected)
 
         return run
 
@@ -370,7 +373,8 @@ class Collector:
                     "INSERT INTO collection_source_results VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
                     (run_id, *values.values()),
                 )
-                if remember and outcome.status == "success":
+                finished = outcome.status == "success" or outcome.reason == REJECTED
+                if remember and finished:
                     await db.execute(
                         "INSERT INTO collection_cursors(source_id, last_success_at) "
                         "VALUES (%s, %s) ON CONFLICT (source_id) "
@@ -392,7 +396,7 @@ class Collector:
         try:
             await runner(outcome, since, until)
             if outcome.failed:
-                outcome.status, outcome.reason = "failed", "rejected_documents"
+                outcome.status, outcome.reason = "failed", REJECTED
         except PolicySkip as skip:
             outcome.status, outcome.reason = "skip", skip.reason
         except Exception as error:

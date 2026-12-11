@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict
 from stock_rag.collection_policy import PolicySkip
 from stock_rag.documents import DocumentInput, Section
 from stock_rag.sources import (
+    DOCUMENT_ERRORS,
     Fetch,
     SourceError,
     build_document,
@@ -118,6 +119,6 @@ async def collect_central_bank(
         elif since <= published <= until:
             try:
                 documents.append(parse_publication(raw, url, link_text, bank, published))
-            except SourceError as error:
-                reject(rejected, error)
+            except DOCUMENT_ERRORS as error:
+                reject(rejected, url, error)
     return documents, undated

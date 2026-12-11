@@ -181,3 +181,12 @@ async def test_benchmark_rows_without_prices_stay_trading_sessions(empty_schema:
     async with await psycopg.AsyncConnection.connect(empty_schema) as connection:
         cursor = await connection.execute("SELECT session_date FROM market_sessions ORDER BY 1")
         assert [row[0].day for row in await cursor.fetchall()] == [2, 5, 6, 7]
+
+
+async def test_rejected_documents_are_counted_but_do_not_hold_the_cursor(
+    empty_schema: str,
+) -> None:
+    await migrate(empty_schema)
+    (outcome,) = await collector(empty_schema).run(only="hana")
+    assert (outcome.status, outcome.reason, outcome.failed) == ("failed", "rejected_documents", 3)
+    assert await cursors(empty_schema) == [("hana", date(2026, 1, 31))]

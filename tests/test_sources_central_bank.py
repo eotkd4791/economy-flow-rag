@@ -107,3 +107,26 @@ async def test_minutes_meeting_date_is_not_a_publication_date() -> None:
     pattern = shipped["central_banks"][0]["bank"]["link_pattern"]
     assert not re.search(pattern, "https://f.gov/monetarypolicy/files/fomcminutes20260128.pdf")
     assert re.search(pattern, "https://f.gov/newsevents/pressreleases/monetary20260128a.htm")
+
+
+async def test_one_unreadable_publication_does_not_stop_the_others() -> None:
+    listing = (
+        b'<a href="/monetary20260102a.pdf"></a><a href="/monetary20260103a.pdf">Corrupt</a>'
+        b'<a href="/monetary20260104a.htm">Statement</a>'
+    )
+
+    async def fetch(url: str) -> Fetched:
+        if url == FED.listing_url:
+            return Fetched(url, listing, "")
+        if url.endswith("02a.pdf"):
+            return Fetched(url, PDF, "")
+        if url.endswith("03a.pdf"):
+            return Fetched(url, b"%PDF-1.7 truncated", "")
+        return Fetched(url, (FIXTURES / "fed_statement.html").read_bytes(), "")
+
+    rejected: list[str] = []
+    documents, _ = await collect_central_bank(
+        fetch, FED, date(2026, 1, 1), date(2026, 1, 31), rejected
+    )
+    assert [item.published_at.day for item in documents] == [4]
+    assert len(rejected) == 2

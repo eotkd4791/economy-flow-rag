@@ -1,16 +1,22 @@
 """Shared pieces of the source adapters: parsing is pure, fetching is injected."""
 
+import logging
 import re
+import zipfile
+import zlib
 from collections.abc import Awaitable, Callable
 from datetime import UTC, date, datetime
 from typing import Any, NamedTuple
 
 from bs4 import BeautifulSoup
+from pdfminer.psexceptions import PSException
+from pdfplumber.utils.exceptions import PdfminerException
 
 from stock_rag.documents import DocumentInput, Section, body_of, sha256_hex
 from stock_rag.market_data import Observation, Series
 from stock_rag.policy_transport import Fetched
 
+logger = logging.getLogger(__name__)
 Fetch = Callable[[str], Awaitable[Fetched]]
 
 
@@ -18,11 +24,23 @@ class SourceError(Exception):
     """The provider answered with something that must not be stored as a document."""
 
 
-def reject(rejected: list[str] | None, error: SourceError) -> None:
+DOCUMENT_ERRORS = (
+    SourceError,
+    ValueError,
+    KeyError,
+    PdfminerException,
+    PSException,
+    zipfile.BadZipFile,
+    zlib.error,
+)
+
+
+def reject(rejected: list[str] | None, url: str, error: Exception) -> None:
     """Record one bad document and continue, or raise when the caller collects nothing."""
     if rejected is None:
         raise error
-    rejected.append(str(error))
+    logger.warning("rejected document url=%s error=%s", url, type(error).__name__)
+    rejected.append(url)
 
 
 def build_document(*, sections: list[Section], raw: bytes, **fields: Any) -> DocumentInput:
