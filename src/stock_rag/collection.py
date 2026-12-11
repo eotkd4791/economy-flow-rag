@@ -4,7 +4,7 @@ import asyncio
 import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import asdict, dataclass
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from pathlib import Path
 from typing import Literal
 from uuid import uuid4
@@ -32,6 +32,7 @@ from stock_rag.sources.fred import collect_fred
 
 logger = logging.getLogger(__name__)
 LOCK_ID = 190832
+KST = ZoneInfo("Asia/Seoul")
 OVERLAP = timedelta(days=7)
 INITIAL_LOOKBACK = timedelta(days=30)
 MACRO_LOOKBACK = timedelta(days=730)
@@ -139,6 +140,7 @@ class Collector:
         *,
         maximum: int | None = None,
         download: Download | None = None,
+        today: Callable[[], date] = lambda: datetime.now(KST).date(),
     ):
         self.settings = settings
         self.dsn = settings.database_url
@@ -148,6 +150,7 @@ class Collector:
         self.transport = transport
         self.maximum = maximum
         self.download = download
+        self.today = today
 
     def _fetch(self, policy: SourcePolicy, *secrets: str, user_agent: str = USER_AGENT) -> Fetch:
         return lambda url: self.transport.fetch(url, policy, user_agent=user_agent, secrets=secrets)
@@ -333,8 +336,8 @@ class Collector:
         only: str | None = None,
     ) -> list[Outcome]:
         """Explicit windows and limited smoke runs never move the cursors."""
-        until = until or datetime.now(ZoneInfo("Asia/Seoul")).date()
-        remember = since is None and self.maximum is None
+        remember = since is None and until is None and self.maximum is None
+        until = until or self.today()
         async with await psycopg.AsyncConnection.connect(self.dsn, autocommit=True) as db:
             locked = await (
                 await db.execute("SELECT pg_try_advisory_lock(%s)", (LOCK_ID,))
@@ -356,7 +359,9 @@ class Collector:
                     )
                 ).fetchone()
                 start = since or (
-                    previous[0].date() - OVERLAP if previous else until - INITIAL_LOOKBACK
+                    previous[0].astimezone(KST).date() - OVERLAP
+                    if previous
+                    else until - INITIAL_LOOKBACK
                 )
                 outcome = await self._run_source(source_id, runner, start, until)
                 outcomes.append(outcome)
@@ -370,7 +375,7 @@ class Collector:
                         "INSERT INTO collection_cursors(source_id, last_success_at) "
                         "VALUES (%s, %s) ON CONFLICT (source_id) "
                         "DO UPDATE SET last_success_at=excluded.last_success_at",
-                        (source_id, datetime.now(ZoneInfo("Asia/Seoul"))),
+                        (source_id, datetime.combine(until, time(), KST)),
                     )
             await self._link_configured_issues()
             failed = any(item.status == "failed" for item in outcomes)

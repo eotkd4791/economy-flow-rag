@@ -69,7 +69,7 @@ def download(symbol: str, start: date, end: date) -> object:
     return pandas.read_csv(FIXTURES / "market_us/yfinance.csv", index_col="date", parse_dates=True)
 
 
-def collector(dsn: str, **keys: str) -> Collector:
+def collector(dsn: str, today: date = date(2026, 1, 31), **keys: str) -> Collector:
     async def no_sleep(seconds: float) -> None:
         return None
 
@@ -79,7 +79,13 @@ def collector(dsn: str, **keys: str) -> Collector:
     config = reviewed_config()
     config.prices = [item for item in config.prices if item.provider == "yfinance"]
     return Collector(
-        settings(dsn, **keys), config, ROOT / "data", FakeModels(), transport, download=download
+        settings(dsn, **keys),
+        config,
+        ROOT / "data",
+        FakeModels(),
+        transport,
+        download=download,
+        today=lambda: today,
     )
 
 
@@ -98,7 +104,7 @@ async def test_one_failure_does_not_stop_other_sources(empty_schema: str) -> Non
     run = collector(empty_schema, fred_api_key="k", sec_user_agent="study me@example.org")
     run.config.central_banks = run.config.central_banks[:1]
     run.config.brokers = []
-    outcomes = {item.source_id: item for item in await run.run(until=date(2026, 1, 31))}
+    outcomes = {item.source_id: item for item in await run.run()}
     assert (outcomes["dart"].status, outcomes["dart"].reason) == ("skip", "missing_key")
     assert outcomes["ecos"].reason == "missing_key"
     assert (outcomes["fed"].status, outcomes["fed"].reason) == ("skip", "http_500")
@@ -114,7 +120,7 @@ async def test_one_failure_does_not_stop_other_sources(empty_schema: str) -> Non
         ]
         cursor = await connection.execute("SELECT origin FROM issues")
         assert await cursor.fetchall() == [("disclosure",)]
-    again = {item.source_id: item for item in await run.run(until=date(2026, 1, 31))}
+    again = {item.source_id: item for item in await run.run()}
     assert again["prices-yfinance"].created == 0
 
 
@@ -148,3 +154,22 @@ async def test_later_runs_still_ask_for_older_macro_periods(empty_schema: str) -
         await run.run(until=date(2026, 3, 1), only="fred")
     starts = [url for url in asked if "observation_start=" in url]
     assert starts and all("observation_start=2024-03-01" in url for url in starts)
+
+
+async def cursors(dsn: str) -> list[tuple[str, date]]:
+    async with await psycopg.AsyncConnection.connect(dsn) as connection:
+        cursor = await connection.execute(
+            "SELECT source_id, (last_success_at AT TIME ZONE 'Asia/Seoul')::date "
+            "FROM collection_cursors"
+        )
+        return [(row[0], row[1]) for row in await cursor.fetchall()]
+
+
+async def test_explicit_windows_never_move_the_cursor(empty_schema: str) -> None:
+    await migrate(empty_schema)
+    run = collector(empty_schema, date(2026, 12, 11), fred_api_key="k")
+    await run.run(until=date(2026, 1, 31), only="fred")
+    await run.run(since=date(2026, 1, 1), only="fred")
+    assert await cursors(empty_schema) == []
+    await run.run(only="fred")
+    assert await cursors(empty_schema) == [("fred", date(2026, 12, 11))]
