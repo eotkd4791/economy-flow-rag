@@ -18,6 +18,10 @@ dependencies = [
   "typer>=0.15,<1",
   "beautifulsoup4>=4.13,<5",
   "defusedxml>=0.7,<1",
+  "finance-datareader>=0.9,<1",
+  "pykrx>=1.0,<2",
+  "yfinance>=0.2,<2",
+  "pandas>=2.2,<4",
 ]
 [project.scripts]
 stock-rag = "stock_rag.cli:app"
