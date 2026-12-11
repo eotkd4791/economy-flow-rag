@@ -4,6 +4,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from stock_rag.documents import SourceType
+
 
 class Preferences(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -18,6 +20,15 @@ class MessageInput(BaseModel):
     company_code: str | None = Field(default=None, pattern=r"^\d{6}$")
     published_from: date | None = None
     published_to: date | None = None
+    source_types: list[SourceType] | None = Field(default=None, min_length=1, max_length=7)
+    instrument: str | None = Field(default=None, pattern=r"^(KRX:\d{6}|US:[A-Z0-9.-]{1,10})$")
+    issue_id: UUID | None = None
+
+    @model_validator(mode="after")
+    def consistent_instrument(self) -> Self:
+        if self.company_code and self.instrument not in (None, f"KRX:{self.company_code}"):
+            raise ValueError("company_code and instrument disagree")
+        return self
 
     @model_validator(mode="after")
     def ordered_dates(self) -> Self:

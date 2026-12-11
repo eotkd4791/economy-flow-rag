@@ -413,6 +413,55 @@
               }
             ],
             "title": "Published To"
+          },
+          "source_types": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "dart",
+                    "edgar",
+                    "ecos",
+                    "fred",
+                    "central_bank",
+                    "brokerage_pdf",
+                    "manual_html"
+                  ]
+                },
+                "type": "array",
+                "maxItems": 7,
+                "minItems": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Types"
+          },
+          "instrument": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(KRX:\\d{6}|US:[A-Z0-9.-]{1,10})$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instrument"
+          },
+          "issue_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issue Id"
           }
         },
         "additionalProperties": false,

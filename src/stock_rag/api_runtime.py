@@ -61,6 +61,8 @@ def create_lifespan(
                 message.company_code,
                 message.published_from,
                 message.published_to,
+                list(message.source_types) if message.source_types else None,
+                message.instrument,
             )
 
         try:

@@ -10,6 +10,9 @@ class MessagePayload(TypedDict):
     company_code: str | None
     published_from: str | None
     published_to: str | None
+    source_types: NotRequired[list[str]]
+    instrument: NotRequired[str]
+    issue_id: NotRequired[str]
 
 
 class PreferencesPayload(TypedDict):
@@ -96,13 +99,20 @@ class StateUpdate(TypedDict, total=False):
 
 
 def serialize_message(message: MessageInput) -> MessagePayload:
-    return {
+    payload: MessagePayload = {
         "request_id": str(message.request_id),
         "question": message.question,
         "company_code": message.company_code,
         "published_from": message.published_from.isoformat() if message.published_from else None,
         "published_to": message.published_to.isoformat() if message.published_to else None,
     }
+    if message.source_types is not None:
+        payload["source_types"] = list(message.source_types)
+    if message.instrument is not None:
+        payload["instrument"] = message.instrument
+    if message.issue_id is not None:
+        payload["issue_id"] = str(message.issue_id)
+    return payload
 
 
 def serialize_preferences(preferences: Preferences) -> PreferencesPayload:

@@ -43,6 +43,16 @@ async def migrate(dsn: str) -> None:
                 )
 
 
+def request_hash(message: MessageInput) -> str:
+    """Requests without the newer filters keep their original hash, so old retries still match."""
+    added = {"source_types", "instrument", "issue_id"}
+    if all(getattr(message, name) is None for name in added):
+        payload = message.model_dump_json(exclude=added)
+    else:
+        payload = "v2:" + message.model_dump_json()
+    return sha256(payload.encode()).hexdigest()
+
+
 class Database:
     def __init__(self, dsn: str):
         self.dsn = dsn
@@ -104,7 +114,7 @@ class Database:
             await connection.execute("DELETE FROM preferences WHERE user_id=%s", (user_id,))
 
     async def claim_request(self, thread_id: str, message: MessageInput) -> dict[str, Any] | None:
-        payload_hash = sha256(message.model_dump_json().encode()).hexdigest()
+        payload_hash = request_hash(message)
         async with await psycopg.AsyncConnection[DictRow].connect(
             self.dsn, row_factory=dict_row
         ) as connection:

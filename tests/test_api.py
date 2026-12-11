@@ -3,6 +3,7 @@ import json
 import os
 from collections.abc import AsyncIterator
 from datetime import date
+from hashlib import sha256
 from pathlib import Path
 from uuid import UUID, uuid4
 
@@ -14,7 +15,7 @@ from psycopg import sql
 from psycopg.conninfo import make_conninfo
 
 from stock_rag.api import create_app
-from stock_rag.database import Database, migrate
+from stock_rag.database import Database, migrate, request_hash
 from stock_rag.domain import HistoryMessage
 from stock_rag.gemini import GenerationError
 from stock_rag.inference import InferenceTimeout, LocalInference
@@ -469,3 +470,38 @@ async def test_inference_timeout_has_sanitized_gateway_error(configured: Setting
                 },
                 "request_id": response.headers["X-Request-ID"],
             }
+
+
+async def test_filters_keep_old_retry_hashes_and_conflict_on_change(configured: Settings) -> None:
+    identifier = uuid4()
+    original = (
+        f'{{"request_id":"{identifier}","question":"전망은?","company_code":null,'
+        '"published_from":null,"published_to":null}'
+    )
+    plain = MessageInput(request_id=identifier, question="전망은?")
+    assert request_hash(plain) == sha256(original.encode()).hexdigest()
+    generator = ControlledGenerator()
+    async for client in client_for(configured, generator):
+        path = f"/threads/{(await client.post('/threads')).json()['id']}/messages"
+        body = {"request_id": str(uuid4()), "question": "전망은?", "instrument": "KRX:005930"}
+        first = await client.post(path, json=body)
+        assert first.status_code == 200, first.text
+        assert set(first.json()["citations"][0]) == {
+            "chunk_id",
+            "report_id",
+            "publisher",
+            "published_at",
+            "page",
+            "source_url",
+            "quote",
+        }
+        assert (await client.post(path, json=body)).json() == first.json()
+        changed = {**body, "source_types": ["dart"]}
+        assert (await client.post(path, json=changed)).status_code == 409
+        for invalid in (
+            {"company_code": "000660", "instrument": "KRX:005930"},
+            {"instrument": "AAPL"},
+            {"source_types": ["twitter"]},
+        ):
+            payload = {"request_id": str(uuid4()), "question": "전망은?", **invalid}
+            assert (await client.post(path, json=payload)).status_code == 422
