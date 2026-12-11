@@ -23,6 +23,7 @@ from stock_rag.inference import LocalInference
 from stock_rag.ingestion import ingest_manifest
 from stock_rag.models import MessageInput
 from stock_rag.policy_transport import PolicyTransport
+from stock_rag.schedule import host_timezone, launch_agent
 from stock_rag.settings import Settings
 from stock_rag.sources import SourceError
 from stock_rag.sources.manual import ManualMetadata, collect_link
@@ -231,6 +232,20 @@ def collect_link_command(
         raise fail(f"Skipped: {skip.reason}", 1) from None
     except SourceError as error:
         raise fail(f"Failed: {error}", 1) from None
+
+
+@app.command()
+def schedule(
+    output: Annotated[Path, typer.Option("--output")],
+    config: Path = Path("data/sources.json"),
+) -> None:
+    """Write the weekday 07:00 KST launchd plist; it does not register it with launchctl."""
+    try:
+        content = launch_agent(Path.cwd(), config, host_timezone())
+    except ValueError as error:
+        raise fail(str(error), 2) from None
+    output.write_bytes(content)
+    typer.echo(str(output))
 
 
 @app.command()
