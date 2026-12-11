@@ -65,3 +65,14 @@ async def publish_document(
                     ],
                 )
     return Published(version_id, created)
+
+
+async def link_legacy_reports(dsn: str, version_id: str, raw_sha256: str) -> None:
+    """Mark legacy reports built from the same PDF bytes as replaced by this version."""
+    async with await psycopg.AsyncConnection.connect(dsn) as connection:
+        await connection.execute(
+            "INSERT INTO legacy_document_links(report_id, version_id) "
+            "SELECT id, %s FROM reports WHERE sha256=%s "
+            "ON CONFLICT (report_id) DO UPDATE SET version_id=excluded.version_id",
+            (version_id, raw_sha256),
+        )

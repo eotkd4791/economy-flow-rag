@@ -3,6 +3,7 @@ import hashlib
 import json
 import re
 from datetime import date
+from io import BytesIO
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import TypedDict
@@ -107,23 +108,34 @@ def _chunk_section(text: str) -> list[str]:
     return chunks
 
 
-def extract_chunks(path: Path, source: ReportSource) -> list[tuple[int, str]]:
+def extract_pages(
+    source: Path | BytesIO, first_page_body_left_ratio: float
+) -> list[tuple[int, str]]:
+    """Page texts in reading order; a cropped first page yields its main body, then sidebar."""
     result: list[tuple[int, str]] = []
-    with pdfplumber.open(path) as pdf:
+    with pdfplumber.open(source) as pdf:
         if not 1 <= len(pdf.pages) <= 50:
             raise ValueError("PDF must contain 1 to 50 pages")
         for number, page in enumerate(pdf.pages, start=1):
-            if number == 1 and source.first_page_body_left_ratio:
-                left = page.width * source.first_page_body_left_ratio
+            if number == 1 and first_page_body_left_ratio:
+                left = page.width * first_page_body_left_ratio
                 main = page.crop((left, 0, page.width, page.height))
                 sidebar = page.crop((0, 0, left, page.height))
                 texts = [main.extract_text() or "", sidebar.extract_text() or ""]
             else:
                 texts = [page.extract_text() or ""]
-            for text in texts:
-                result.extend((number, chunk) for chunk in chunk_page(text))
-    if not result or sum(len(chunk) for _, chunk in result) < 100:
+            result.extend((number, text) for text in texts)
+    if sum(len(text.strip()) for _, text in result) < 100:
         raise ValueError("PDF has no usable text; OCR is outside this project's scope")
+    return result
+
+
+def extract_chunks(path: Path, source: ReportSource) -> list[tuple[int, str]]:
+    result = [
+        (number, chunk)
+        for number, text in extract_pages(path, source.first_page_body_left_ratio)
+        for chunk in chunk_page(text)
+    ]
     if len(result) > 500:
         raise ValueError("PDF exceeds 500 chunks")
     return result
