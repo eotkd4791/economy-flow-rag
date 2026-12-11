@@ -105,3 +105,13 @@ async def test_moves_are_computed_from_stored_bars(empty_schema: str) -> None:
     await save_calendar(empty_schema, "p", "KRX", sessions[0], sessions[-1], sessions)
     moves = await load_moves(empty_schema, issue, "KRX:005930", "p")
     assert [move.excess_pct_point for move in moves] == [Decimal(8), Decimal(-15), Decimal(10)]
+
+
+async def test_issue_after_collected_prices_is_not_yet_available(empty_schema: str) -> None:
+    await migrate(empty_schema)
+    await save_calendar(
+        empty_schema, "p", "KRX", date(2026, 1, 1), date(2026, 1, 9), [date(2026, 1, 9)]
+    )
+    for issue in (date(2026, 1, 10), date(2026, 1, 12), date(2026, 3, 2)):
+        moves = await load_moves(empty_schema, issue, "KRX:005930", "p")
+        assert {move.unavailable_reason for move in moves} == {"not_yet_available"}, issue

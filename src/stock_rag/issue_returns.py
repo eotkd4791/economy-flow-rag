@@ -94,6 +94,17 @@ async def load_moves(
             (provider, market),
         )
         ranges = await cursor.fetchall()
+        if ranges and issue_date > max(through for _, through in ranges):
+            return [
+                MarketMove(
+                    instrument=instrument,
+                    benchmark=BENCHMARKS[market],
+                    horizon=horizon,
+                    provider=provider,
+                    unavailable_reason="not_yet_available",
+                )
+                for horizon in HORIZONS
+            ]
         cursor = await connection.execute(
             "SELECT session_date FROM market_sessions WHERE market=%s "
             "AND session_date BETWEEN %s AND %s ORDER BY 1",
