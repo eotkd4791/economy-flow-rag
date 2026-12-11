@@ -1,0 +1,9 @@
+# synthetic robots.txt, not copied from any real site
+User-agent: *
+Disallow: /private/
+Disallow: /*?session=
+Allow: /private/press/
+Crawl-delay: 3
+
+User-agent: otherbot
+Disallow: /
