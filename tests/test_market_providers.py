@@ -4,6 +4,8 @@ from pathlib import Path
 from typing import Any
 
 import pandas
+import pytest
+import yfinance
 
 from stock_rag.market_providers import fetch_prices
 
@@ -45,3 +47,26 @@ def test_fdr_index_and_incomplete_current_day() -> None:
     assert symbols == ["KS11"] and [item.session_date.day for item in prices.bars] == [5]
     later = fetch_prices("fdr", "KRX:005930", date(2026, 1, 1), date(2026, 1, 7), download, TODAY)
     assert symbols[-1] == "KRX:005930" and later.missing == [date(2026, 1, 7)]
+
+
+def test_yfinance_requests_unadjusted_history(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[tuple[str, dict[str, Any]]] = []
+
+    class Ticker:
+        def __init__(self, symbol: str) -> None:
+            self.symbol = symbol
+
+        def history(self, **parameters: Any) -> Any:
+            calls.append((self.symbol, parameters))
+            return table("market_us/yfinance.csv")
+
+    monkeypatch.setattr(yfinance, "Ticker", Ticker)
+    prices = fetch_prices("yfinance", "US:BRK.B", date(2026, 1, 1), date(2026, 1, 7), today=TODAY)
+    symbol, parameters = calls[0]
+    assert symbol == "BRK-B"
+    assert parameters["auto_adjust"] is False and parameters["end"] == date(2026, 1, 8)
+    assert [item.close for item in prices.bars] == [Decimal(204), Decimal(207), Decimal(52)]
+    assert [item.corporate_action for item in prices.bars] == [False, False, True]
+    assert prices.missing == [date(2026, 1, 7)] and prices.bars[0].currency == "USD"
+    fetch_prices("yfinance", "INDEX:SP500", date(2026, 1, 1), date(2026, 1, 7), today=TODAY)
+    assert calls[-1][0] == "^GSPC"

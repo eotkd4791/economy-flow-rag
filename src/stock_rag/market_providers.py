@@ -2,7 +2,7 @@
 
 import importlib
 from collections.abc import Callable
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any, NamedTuple
 from zoneinfo import ZoneInfo
@@ -14,6 +14,7 @@ KRX_URL = "https://data.krx.co.kr/"
 COLUMNS = {
     "pykrx": ("시가", "고가", "저가", "종가", "거래량"),
     "fdr": ("Open", "High", "Low", "Close", "Volume"),
+    "yfinance": ("Open", "High", "Low", "Close", "Volume"),
 }
 CHANGE_COLUMNS = {"pykrx": ("등락률", 100), "fdr": ("Change", 1)}
 TIMEZONES = {"KRX": "Asia/Seoul", "US": "America/New_York"}
@@ -38,10 +39,21 @@ def _download_fdr(symbol: str, start: date, end: date) -> Any:
     return reader.DataReader(symbol, start, end)
 
 
+def _download_yfinance(symbol: str, start: date, end: date) -> Any:
+    yfinance: Any = importlib.import_module("yfinance")
+    return yfinance.Ticker(symbol).history(
+        start=start, end=end + timedelta(days=1), auto_adjust=False, actions=True
+    )
+
+
 def provider_symbol(provider: str, instrument_key: str) -> str:
     market, symbol = instrument_key.split(":", 1)
     if market == "INDEX":
-        return {("pykrx", "KOSPI"): "1001", ("fdr", "KOSPI"): "KS11"}[(provider, symbol)]
+        indexes = {("pykrx", "KOSPI"): "1001", ("fdr", "KOSPI"): "KS11"}
+        indexes[("yfinance", "SP500")] = "^GSPC"
+        return indexes[(provider, symbol)]
+    if provider == "yfinance":
+        return symbol.replace(".", "-")
     return f"KRX:{symbol}" if provider == "fdr" else symbol
 
 
@@ -82,7 +94,7 @@ def normalize_prices(
                 close=c,
                 volume=_number(row.get(volume)),
                 currency="USD" if market == "US" else "KRW",
-                source_url=KRX_URL,
+                source_url="https://finance.yahoo.com/" if market == "US" else KRX_URL,
                 corporate_action=not is_index and _corporate_action(row, provider, previous, c),
             )
         )
@@ -92,6 +104,8 @@ def normalize_prices(
 
 def _corporate_action(row: Any, provider: str, previous: Decimal | None, close: Decimal) -> bool:
     """KRX caps daily moves at 30%; a close move unlike the exchange's change rate is a reset."""
+    if provider == "yfinance":
+        return bool(row.get("Stock Splits", 0))
     if previous is None:
         return False
     actual = float(close / previous) - 1
@@ -110,6 +124,13 @@ def fetch_prices(
     download: Download | None = None,
     today: date | None = None,
 ) -> Prices:
-    loader = download or {"pykrx": _download_pykrx, "fdr": _download_fdr}[provider]
+    loader = (
+        download
+        or {
+            "pykrx": _download_pykrx,
+            "fdr": _download_fdr,
+            "yfinance": _download_yfinance,
+        }[provider]
+    )
     frame = loader(provider_symbol(provider, instrument_key), start, end)
     return normalize_prices(frame, provider, instrument_key, today)
