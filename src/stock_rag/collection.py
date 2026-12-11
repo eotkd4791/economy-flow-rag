@@ -286,9 +286,9 @@ class Collector:
                 outcome.unchanged += len(prices.bars) - created
                 outcome.skipped += len(prices.missing)
                 if key == BENCHMARKS[market]:
-                    sessions = [bar.session_date for bar in prices.bars]
-                    if not sessions:
+                    if not prices.bars:
                         raise PolicySkip("no_new_data")
+                    sessions = sorted([bar.session_date for bar in prices.bars] + prices.missing)
                     await save_calendar(
                         self.dsn, config.provider, market, since, max(sessions), sessions
                     )

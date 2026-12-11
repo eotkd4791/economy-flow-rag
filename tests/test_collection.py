@@ -173,3 +173,11 @@ async def test_explicit_windows_never_move_the_cursor(empty_schema: str) -> None
     assert await cursors(empty_schema) == []
     await run.run(only="fred")
     assert await cursors(empty_schema) == [("fred", date(2026, 12, 11))]
+
+
+async def test_benchmark_rows_without_prices_stay_trading_sessions(empty_schema: str) -> None:
+    await migrate(empty_schema)
+    await collector(empty_schema).run(only="prices-yfinance")
+    async with await psycopg.AsyncConnection.connect(empty_schema) as connection:
+        cursor = await connection.execute("SELECT session_date FROM market_sessions ORDER BY 1")
+        assert [row[0].day for row in await cursor.fetchall()] == [2, 5, 6, 7]
