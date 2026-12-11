@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -64,7 +64,8 @@ def test_yfinance_requests_unadjusted_history(monkeypatch: pytest.MonkeyPatch) -
     prices = fetch_prices("yfinance", "US:BRK.B", date(2026, 1, 1), date(2026, 1, 7), today=TODAY)
     symbol, parameters = calls[0]
     assert symbol == "BRK-B"
-    assert parameters["auto_adjust"] is False and parameters["end"] == date(2026, 1, 8)
+    assert parameters["auto_adjust"] is False and parameters["end"] == TODAY + timedelta(days=1)
+    assert [item.volume for item in prices.bars] == [1000000, 900000, 4000000]
     assert [item.close for item in prices.bars] == [Decimal(204), Decimal(207), Decimal(52)]
     assert [item.corporate_action for item in prices.bars] == [False, False, True]
     assert prices.missing == [date(2026, 1, 7)] and prices.bars[0].currency == "USD"
@@ -85,3 +86,14 @@ def test_split_is_flagged_after_a_halt_and_at_the_start_of_the_window() -> None:
         (12, True),
         (13, False),
     ]
+
+
+def test_prices_before_a_later_split_are_stored_unadjusted() -> None:
+    def download(symbol: str, start: date, end: date) -> Any:
+        return table("market_us/yfinance.csv").loc[: str(end)]
+
+    prices = fetch_prices(
+        "yfinance", "US:AAPL", date(2026, 1, 1), date(2026, 1, 5), download, TODAY
+    )
+    assert [(item.close, item.high) for item in prices.bars] == [(204, 205), (207, 208)]
+    assert not any(item.corporate_action for item in prices.bars)

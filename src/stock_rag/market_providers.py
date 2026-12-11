@@ -19,6 +19,7 @@ COLUMNS = {
 CHANGE_COLUMNS = {"pykrx": ("등락률", 100), "fdr": ("Change", 1)}
 TIMEZONES = {"KRX": "Asia/Seoul", "US": "America/New_York"}
 PRICE_LIMIT = 0.305
+PRICE_STEP = Decimal("0.0001")
 WARMUP = timedelta(days=30)
 
 
@@ -63,6 +64,18 @@ def _number(value: Any) -> Decimal | None:
     return number if number is not None and number.is_finite() else None
 
 
+def _split_factors(frame: Any) -> dict[date, Decimal]:
+    """How much Yahoo has divided each session's prices by splits that happened after it."""
+    factors: dict[date, Decimal] = {}
+    factor = Decimal(1)
+    for index, row in reversed(list(frame.iterrows())):
+        factors[index.date()] = factor
+        ratio = _number(row.get("Stock Splits"))
+        if ratio is not None and ratio > 0:
+            factor *= ratio
+    return factors
+
+
 def normalize_prices(
     frame: Any, provider: str, instrument_key: str, today: date | None = None
 ) -> Prices:
@@ -73,6 +86,7 @@ def normalize_prices(
     bars: list[Bar] = []
     missing: list[date] = []
     previous: Decimal | None = None
+    factors = _split_factors(frame) if provider == "yfinance" else {}
     for index, row in frame.iterrows():
         session: date = index.date()
         if session >= today:
@@ -81,7 +95,13 @@ def normalize_prices(
         if any(value is None or value <= 0 for value in values):
             missing.append(session)
             continue
-        o, h, lo, c = (value for value in values if value is not None)
+        factor = factors.get(session, Decimal(1))
+        o, h, lo, c = (
+            (value * factor).quantize(PRICE_STEP).normalize()
+            for value in values
+            if value is not None
+        )
+        traded = _number(row.get(volume))
         is_index = instrument_key.startswith("INDEX:")
         bars.append(
             Bar(
@@ -92,7 +112,7 @@ def normalize_prices(
                 high=h,
                 low=lo,
                 close=c,
-                volume=_number(row.get(volume)),
+                volume=None if traded is None else (traded / factor).quantize(Decimal(1)),
                 currency="USD" if market == "US" else "KRW",
                 source_url="https://finance.yahoo.com/" if market == "US" else KRX_URL,
                 corporate_action=not is_index and _corporate_action(row, provider, previous, c),
@@ -132,7 +152,11 @@ def fetch_prices(
             "yfinance": _download_yfinance,
         }[provider]
     )
-    frame = loader(provider_symbol(provider, instrument_key), start - WARMUP, end)
+    through = end
+    if provider == "yfinance":
+        today = today or datetime.now(ZoneInfo(TIMEZONES["US"])).date()
+        through = max(end, today)
+    frame = loader(provider_symbol(provider, instrument_key), start - WARMUP, through)
     prices = normalize_prices(frame, provider, instrument_key, today)
     return Prices(
         [bar for bar in prices.bars if start <= bar.session_date <= end],

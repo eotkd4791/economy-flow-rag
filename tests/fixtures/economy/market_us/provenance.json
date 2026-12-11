@@ -1,1 +1,1 @@
-{"*": "synthetic table shaped like yfinance Ticker.history output"}
+{"*": "synthetic table shaped like yfinance Ticker.history: Yahoo's Open..Close and Volume are split-adjusted even with auto_adjust=False (4:1 split on 2026-01-06)"}
