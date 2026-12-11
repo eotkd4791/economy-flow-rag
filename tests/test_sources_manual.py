@@ -49,7 +49,7 @@ async def test_requests_exactly_the_given_link() -> None:
     seen: list[str] = []
 
     def respond(request: httpx.Request) -> httpx.Response:
-        seen.append(str(request.url))
+        seen.append(f"https://{request.headers['host']}{request.url.path}")
         if request.url.path == "/robots.txt":
             return httpx.Response(404)
         return httpx.Response(200, content=RAW, headers={"content-type": "text/html"})

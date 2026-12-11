@@ -60,11 +60,11 @@ class PolicyTransport:
         """Fetch one URL; `policy=None` is the manual single-link mode for a public host."""
         for _ in range(5):
             try:
-                await self._check_target(url, policy)
-                rules = await self._robots_for(url, policy, user_agent)
+                address = await self._check_target(url, policy)
+                rules = await self._robots_for(url, policy, user_agent, address)
                 if not rules.allowed(url):
                     raise PolicySkip("robots_denied")
-                response = await self._get(url, policy, user_agent, rules.crawl_delay)
+                response = await self._get(url, policy, user_agent, rules.crawl_delay, address)
             except PolicySkip as skip:
                 self._log(url, skip.reason, secrets)
                 raise
@@ -98,7 +98,8 @@ class PolicyTransport:
                 await self.sleep(wait)
         self._last[group] = self.clock()
 
-    async def _check_target(self, url: str, policy: SourcePolicy | None) -> None:
+    async def _check_target(self, url: str, policy: SourcePolicy | None) -> str | None:
+        """For a manual link, return the one vetted public address to connect to."""
         parts = urlsplit(url)
         if parts.scheme != "https" or not parts.hostname or parts.username or parts.password:
             raise PolicyRejected("Only credential-free HTTPS URLs can be fetched")
@@ -110,24 +111,26 @@ class PolicyTransport:
                 addresses = await asyncio.to_thread(self.resolve, host, 443)
             except OSError:
                 raise PolicySkip("dns_error") from None
-            if not addresses or not all(_is_public(item[4][0]) for item in addresses):
+            found = [item[4][0] for item in addresses]
+            if not found or not all(_is_public(item) for item in found):
                 raise PolicyRejected("URL does not resolve to a public address")
-            return
+            return min(found, key=lambda item: ":" in item)
         if is_blocked(host):
             raise PolicyRejected("Blocked domains support manual single links only")
         if host not in policy.allowed_hosts:
             raise PolicySkip("host_not_allowed")
         if policy.terms != "allowed":
             raise PolicySkip("policy_unverified")
+        return None
 
     async def _robots_for(
-        self, url: str, policy: SourcePolicy | None, user_agent: str
+        self, url: str, policy: SourcePolicy | None, user_agent: str, address: str | None = None
     ) -> RobotsRules:
         host = urlsplit(url).hostname or ""
         cached = self._robots.get((host, user_agent))
         if cached and self.clock() - cached[0] < ROBOTS_TTL:
             return cached[1]
-        response = await self._get(f"https://{host}/robots.txt", policy, user_agent, 0)
+        response = await self._get(f"https://{host}/robots.txt", policy, user_agent, 0, address)
         if response.status_code == 404:
             rules = RobotsRules("", user_agent)
         elif response.status_code == 200:
@@ -138,13 +141,18 @@ class PolicyTransport:
         return rules
 
     async def _get(
-        self, url: str, policy: SourcePolicy | None, user_agent: str, crawl_delay: float
+        self,
+        url: str,
+        policy: SourcePolicy | None,
+        user_agent: str,
+        crawl_delay: float,
+        address: str | None,
     ) -> httpx.Response:
         host = urlsplit(url).hostname or ""
         interval = max(policy.min_interval if policy else 1.0, crawl_delay)
         for attempt in range(3):
             await self._wait(host, interval)
-            response = await self._send(url, user_agent, manual=policy is None)
+            response = await self._send(url, user_agent, address)
             if response.status_code != 429:
                 return response
             retry_after = response.headers.get("retry-after", "")
@@ -154,15 +162,20 @@ class PolicyTransport:
             await self.sleep(delay)
         raise PolicySkip("rate_limited")
 
-    async def _send(self, url: str, user_agent: str, *, manual: bool) -> httpx.Response:
+    async def _send(self, url: str, user_agent: str, address: str | None) -> httpx.Response:
+        """With `address`, connect there while keeping the name for Host and TLS."""
+        target = httpx.URL(url)
+        headers = {"User-Agent": user_agent}
+        extensions: dict[str, str] = {}
+        if address:
+            name = target.raw_host.decode("ascii")
+            headers |= {"Host": name, "Connection": "close"}
+            extensions["sni_hostname"] = name
+            target = target.copy_with(host=address)
         try:
             async with self.client.stream(
-                "GET", url, headers={"User-Agent": user_agent}, follow_redirects=False
+                "GET", target, headers=headers, extensions=extensions, follow_redirects=False
             ) as response:
-                stream = response.extensions.get("network_stream")
-                peer = stream.get_extra_info("server_addr") if stream else None
-                if manual and peer and not _is_public(peer[0]):
-                    raise PolicyRejected("URL does not resolve to a public address")
                 parts: list[bytes] = []
                 size = 0
                 async for part in response.aiter_bytes():

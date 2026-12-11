@@ -142,3 +142,33 @@ async def test_manual_mode_skips_unresolvable_hosts() -> None:
     client.resolve = fails
     with pytest.raises(PolicySkip, match="dns_error"):
         await client.fetch("https://nowhere.test/a", None)
+
+
+@pytest.mark.parametrize(
+    ("address", "netloc"),
+    [("93.184.216.34", "93.184.216.34"), ("2606:4700::1111", "[2606:4700::1111]")],
+)
+async def test_manual_mode_connects_only_to_the_vetted_address(address: str, netloc: str) -> None:
+    requests: list[httpx.Request] = []
+    answers = [address]
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(404 if request.url.path == "/robots.txt" else 200, content=b"ok")
+
+    def rebinding(host: str, port: int) -> list[Any]:
+        answer = answers.pop() if answers else "127.0.0.1"
+        return [(None, None, None, None, (answer, port))]
+
+    client = transport(respond, Clock())
+    client.resolve = rebinding
+    fetched = await client.fetch("https://rebind.test/a", None)
+    assert fetched.url == "https://rebind.test/a"
+    assert [str(item.url) for item in requests] == [
+        f"https://{netloc}/robots.txt",
+        f"https://{netloc}/a",
+    ]
+    for item in requests:
+        assert item.headers["host"] == "rebind.test"
+        assert item.extensions["sni_hostname"] == "rebind.test"
+        assert item.headers["connection"] == "close"
