@@ -1,6 +1,8 @@
 import asyncio
 import json
+import logging
 import secrets
+from dataclasses import asdict
 from datetime import date
 from pathlib import Path
 from typing import Annotated
@@ -12,12 +14,18 @@ from dotenv import set_key
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 
 from stock_rag.api import create_app
+from stock_rag.collection import CollectionBusy, CollectionConfig, Collector, Outcome
+from stock_rag.collection_policy import PolicyRejected, PolicySkip
 from stock_rag.database import Database, migrate
+from stock_rag.document_ingestion import publish_document
 from stock_rag.evaluation import evaluate
 from stock_rag.inference import LocalInference
 from stock_rag.ingestion import ingest_manifest
 from stock_rag.models import MessageInput
+from stock_rag.policy_transport import PolicyTransport
 from stock_rag.settings import Settings
+from stock_rag.sources import SourceError
+from stock_rag.sources.manual import ManualMetadata, collect_link
 
 app = typer.Typer(no_args_is_help=True, pretty_exceptions_enable=False)
 
@@ -121,6 +129,108 @@ def evaluate_command(
     result = asyncio.run(evaluate(settings, fixture, output, live, maximum))
     display({key: value for key, value in result.items() if key != "results"})
     typer.echo(f"Detailed results: {output}")
+
+
+def collection_client(settings: Settings) -> httpx.AsyncClient:
+    return httpx.AsyncClient(timeout=settings.http_timeout)
+
+
+def fail(message: str, code: int) -> typer.Exit:
+    typer.echo(message, err=True)
+    return typer.Exit(code)
+
+
+@app.command()
+def collect(
+    config: Path = Path("data/sources.json"),
+    since: Annotated[str | None, typer.Option("--from")] = None,
+    until: Annotated[str | None, typer.Option("--to")] = None,
+    source: str | None = None,
+    smoke: bool = False,
+    maximum: Annotated[int | None, typer.Option("--maximum", min=1)] = None,
+) -> None:
+    """Collect every configured source once; exit 1 if any failed, 2 on a bad configuration.
+
+    --smoke contacts the real provider and needs --source and --maximum 1.
+    This product uses the FRED API but is not endorsed or certified by the
+    Federal Reserve Bank of St. Louis.
+    """
+    logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(message)s")
+    try:
+        parsed = CollectionConfig.model_validate_json(config.read_text())
+        window = [date.fromisoformat(value) if value else None for value in (since, until)]
+    except (OSError, ValueError) as error:
+        raise fail(f"Invalid configuration: {error}", 2) from None
+    if source and source not in parsed.source_ids:
+        raise fail(f"Unknown source; choose one of {', '.join(parsed.source_ids)}", 2)
+    if smoke != (maximum is not None) or (smoke and (not source or maximum != 1)):
+        raise fail("A smoke run is --source SOURCE_ID --smoke --maximum 1", 2)
+
+    async def run() -> list[Outcome]:
+        settings = Settings()
+        inference = LocalInference(settings)
+        try:
+            async with collection_client(settings) as client:
+                collector = Collector(
+                    settings,
+                    parsed,
+                    config.parent,
+                    inference,
+                    PolicyTransport(client),
+                    maximum=maximum,
+                )
+                return await collector.run(since=window[0], until=window[1], only=source)
+        finally:
+            await inference.aclose()
+
+    try:
+        outcomes = asyncio.run(run())
+    except CollectionBusy as error:
+        raise fail(str(error), 1) from None
+    display(
+        {
+            "summary": {
+                status: sum(item.status == status for item in outcomes)
+                for status in ("success", "failed", "skip")
+            },
+            "sources": [asdict(item) for item in outcomes],
+        }
+    )
+    if any(item.status == "failed" for item in outcomes):
+        raise typer.Exit(1)
+
+
+@app.command("collect-link")
+def collect_link_command(
+    url: Annotated[str, typer.Argument()],
+    metadata: Annotated[Path, typer.Option("--metadata")],
+) -> None:
+    """Read exactly one user-supplied HTML page; robots.txt and access limits still apply."""
+    logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(message)s")
+    try:
+        parsed = ManualMetadata.model_validate_json(metadata.read_text())
+    except (OSError, ValueError) as error:
+        raise fail(f"Invalid metadata: {error}", 2) from None
+
+    async def run() -> dict[str, object]:
+        settings = Settings()
+        inference = LocalInference(settings)
+        try:
+            async with collection_client(settings) as client:
+                document = await collect_link(PolicyTransport(client), url, parsed)
+            published = await publish_document(settings.database_url, inference, document)
+            return {"status": "created" if published.created else "unchanged", "url": url}
+        finally:
+            await inference.aclose()
+
+    try:
+        display(asyncio.run(run()))
+    except PolicyRejected as error:
+        raise fail(f"Rejected: {error}", 2) from None
+    except PolicySkip as skip:
+        raise fail(f"Skipped: {skip.reason}", 1) from None
+    except SourceError as error:
+        raise fail(f"Failed: {error}", 1) from None
 
 
 @app.command()
