@@ -1,0 +1,107 @@
+import json
+from datetime import date, timedelta
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+
+from stock_rag.database import migrate
+from stock_rag.issue_returns import compute_moves, contiguous_sessions, load_moves
+from stock_rag.market_data import Bar, save_bars, save_calendar
+
+ORACLE = json.loads((Path(__file__).parent / "fixtures/economy/returns/oracle.json").read_text())
+
+
+def bar(key: str, session: date, close: str, split: bool = False) -> Bar:
+    price = Decimal(close)
+    return Bar(
+        instrument_key=key,
+        provider="p",
+        session_date=session,
+        open=price,
+        high=price,
+        low=price,
+        close=price,
+        currency="KRW",
+        source_url="https://data.krx.co.kr/",
+        corporate_action=split,
+        id=f"{key}-{session}",
+    )
+
+
+def scenario(instrument: str) -> tuple[date, list[date], dict[date, Bar], dict[date, Bar]]:
+    market = ORACLE["markets"][instrument]
+    base = date.fromisoformat(market["base"])
+    issue = date.fromisoformat(market["issue_date"])
+    sessions = [base]
+    day = issue
+    while len(sessions) < 21:
+        if day.weekday() < 5 and day.isoformat() not in market["holidays"]:
+            sessions.append(day)
+        day += timedelta(days=1)
+    prices = {
+        session: bar(instrument, session, ORACLE["stock"].get(str(number), "100"))
+        for number, session in enumerate(sessions)
+    }
+    index = {
+        session: bar("INDEX", session, ORACLE["index"].get(str(number), "1000"))
+        for number, session in enumerate(sessions)
+    }
+    return issue, sessions, prices, index
+
+
+@pytest.mark.parametrize("instrument", ["KRX:005930", "US:AAPL"])
+def test_hand_calculated_returns(instrument: str) -> None:
+    issue, sessions, prices, index = scenario(instrument)
+    moves = compute_moves(issue, instrument, "p", sessions, prices, index)
+    for move in moves:
+        stock, benchmark, excess = ORACLE["expected"][str(move.horizon)]
+        assert move.return_pct == Decimal(stock)
+        assert move.benchmark_return_pct == Decimal(benchmark)
+        assert move.excess_pct_point == Decimal(excess)
+        assert move.base_date == date.fromisoformat(ORACLE["markets"][instrument]["base"])
+        assert len(move.bar_ids) == 4
+    assert moves[0].end_date == sessions[1]
+    assert moves[0].benchmark == ("INDEX:KOSPI" if instrument[0] == "K" else "INDEX:SP500")
+
+
+def test_gaps_splits_and_immature_horizons_are_unavailable() -> None:
+    issue, sessions, prices, index = scenario("US:AAPL")
+    del prices[sessions[3]]
+    reasons = [
+        move.unavailable_reason
+        for move in compute_moves(issue, "US:AAPL", "p", sessions, prices, index)
+    ]
+    assert reasons == [None, "missing_price", "missing_price"]
+    issue, sessions, prices, index = scenario("US:AAPL")
+    prices[sessions[2]] = bar("US:AAPL", sessions[2], "25", split=True)
+    del index[sessions[20]]
+    moves = compute_moves(issue, "US:AAPL", "p", sessions, prices, index)
+    assert [move.unavailable_reason for move in moves] == [
+        None,
+        "corporate_action",
+        "missing_benchmark",
+    ]
+    short = compute_moves(issue, "US:AAPL", "p", sessions[:3], prices, index)
+    assert short[1].unavailable_reason == "not_yet_available" and short[1].return_pct is None
+    early = compute_moves(sessions[0], "US:AAPL", "p", sessions, prices, index)
+    assert early[0].unavailable_reason == "no_base_session"
+
+
+def test_collection_gap_does_not_compress_the_horizon() -> None:
+    sessions = [date(2026, 1, 5), date(2026, 1, 6), date(2026, 3, 2)]
+    ranges = [(date(2026, 1, 1), date(2026, 1, 31)), (date(2026, 3, 1), date(2026, 3, 31))]
+    assert contiguous_sessions(sessions, ranges, date(2026, 1, 6)) == sessions[:2]
+    assert contiguous_sessions(sessions, [], date(2026, 1, 6)) == []
+
+
+async def test_moves_are_computed_from_stored_bars(empty_schema: str) -> None:
+    await migrate(empty_schema)
+    issue, sessions, prices, index = scenario("KRX:005930")
+    stored = list(prices.values()) + [
+        item.model_copy(update={"instrument_key": "INDEX:KOSPI"}) for item in index.values()
+    ]
+    await save_bars(empty_schema, [item.model_copy(update={"id": ""}) for item in stored])
+    await save_calendar(empty_schema, "p", "KRX", sessions[0], sessions[-1], sessions)
+    moves = await load_moves(empty_schema, issue, "KRX:005930", "p")
+    assert [move.excess_pct_point for move in moves] == [Decimal(8), Decimal(-15), Decimal(10)]
