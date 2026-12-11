@@ -37,7 +37,12 @@ class Bank(BaseModel):
 
 
 def date_in_url(url: str) -> date | None:
-    """A YYYYMMDD in the path that is not part of a longer number; query IDs are ignored."""
+    """A YYYYMMDD in the path that is not part of a longer number; query IDs are ignored.
+
+    FOMC minutes are named after the meeting, weeks before they are released.
+    """
+    if "fomcminutes" in urlsplit(url).path.lower():
+        return None
     pattern = r"(?<!\d)(20\d{2})[-_]?(\d{2})[-_]?(\d{2})(?!\d)"
     for year, month, day in re.findall(pattern, urlsplit(url).path):
         try:

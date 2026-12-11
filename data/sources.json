@@ -23,7 +23,7 @@
         "publisher": "Federal Reserve",
         "language": "en",
         "listing_url": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
-        "link_pattern": "(pressreleases/monetary\\d{8}a|files/(monetary\\d{8}a\\d|fomcminutes\\d{8}))\\.(htm|pdf)$"
+        "link_pattern": "(pressreleases/monetary\\d{8}a|files/monetary\\d{8}a\\d)\\.(htm|pdf)$"
       }
     },
     {

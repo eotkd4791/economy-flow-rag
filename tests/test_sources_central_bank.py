@@ -1,3 +1,5 @@
+import json
+import re
 from datetime import date
 from pathlib import Path
 
@@ -86,3 +88,22 @@ def test_identifiers_are_not_read_as_publication_dates() -> None:
     assert date_in_url("https://www.bok.or.kr/view.do?nttId=20260101") is None
     assert date_in_url("https://www.bok.or.kr/file/1202601015.pdf") is None
     assert date_in_url("https://example.org/monetary20260128a1.pdf") == date(2026, 1, 28)
+
+
+async def test_minutes_meeting_date_is_not_a_publication_date() -> None:
+    listing = b'<a href="/monetarypolicy/fomcminutes20260128.htm">Minutes</a>'
+
+    async def fetch(url: str) -> Fetched:
+        if url == FED.listing_url:
+            return Fetched(url, listing, "")
+        return Fetched(url, (FIXTURES / "fed_statement.html").read_bytes(), "")
+
+    bank = FED.model_copy(update={"link_pattern": r"fomcminutes\d{8}"})
+    documents, skipped = await collect_central_bank(
+        fetch, bank, date(2026, 1, 1), date(2026, 3, 31)
+    )
+    assert documents == [] and skipped == 1
+    shipped = json.loads((Path(__file__).parents[1] / "data/sources.json").read_text())
+    pattern = shipped["central_banks"][0]["bank"]["link_pattern"]
+    assert not re.search(pattern, "https://f.gov/monetarypolicy/files/fomcminutes20260128.pdf")
+    assert re.search(pattern, "https://f.gov/newsevents/pressreleases/monetary20260128a.htm")
