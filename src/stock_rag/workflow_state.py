@@ -29,6 +29,10 @@ class EvidencePayload(TypedDict):
     content: str
     score: float
     locator: NotRequired[str]
+    document_version_id: NotRequired[str]
+    source_type: NotRequired[str]
+    language: NotRequired[str]
+    instruments: NotRequired[list[str]]
 
 
 class DraftCitation(TypedDict):
@@ -120,6 +124,13 @@ def serialize_evidence(evidence: Evidence) -> EvidencePayload:
     }
     if evidence.locator is not None:
         payload["locator"] = evidence.locator
+    if evidence.document_version_id is not None:
+        payload["document_version_id"] = evidence.document_version_id
+        payload["instruments"] = list(evidence.instruments)
+    if evidence.source_type is not None:
+        payload["source_type"] = evidence.source_type
+    if evidence.language is not None:
+        payload["language"] = evidence.language
     return payload
 
 

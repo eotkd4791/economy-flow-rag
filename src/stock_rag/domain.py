@@ -16,6 +16,10 @@ class Evidence(BaseModel):
     content: str
     score: float = 0.0
     locator: str | None = None
+    document_version_id: str | None = None
+    source_type: str | None = None
+    language: str | None = None
+    instruments: list[str] = []
 
 
 class HistoryMessage(TypedDict):
