@@ -3,11 +3,15 @@
 import importlib
 import os
 import socket
+from collections.abc import AsyncIterator
 from typing import Any
+from uuid import uuid4
 
 import httpx
+import psycopg
 import pytest
-from psycopg.conninfo import conninfo_to_dict
+from psycopg import sql
+from psycopg.conninfo import conninfo_to_dict, make_conninfo
 
 LOOPBACK = {"127.0.0.1", "::1", "localhost"}
 DATABASE_PORT = 55432
@@ -64,3 +68,18 @@ def block_external_network(monkeypatch: pytest.MonkeyPatch) -> None:
         except ImportError:
             continue
         monkeypatch.setattr(target, method, _blocked)
+
+
+@pytest.fixture
+async def empty_schema() -> AsyncIterator[str]:
+    """A DSN whose search_path is a throwaway schema in the real test database."""
+    base = os.environ["TEST_DATABASE_URL"]
+    name = "test_" + uuid4().hex
+    async with await psycopg.AsyncConnection.connect(base, autocommit=True) as connection:
+        await connection.execute("CREATE EXTENSION IF NOT EXISTS vector")
+        await connection.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(name)))
+    try:
+        yield make_conninfo(base, options=f"-c search_path={name},public")
+    finally:
+        async with await psycopg.AsyncConnection.connect(base, autocommit=True) as connection:
+            await connection.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(name)))

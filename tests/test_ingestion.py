@@ -1,6 +1,4 @@
 from datetime import date
-from pathlib import Path
-from typing import LiteralString, cast
 
 import pytest
 
@@ -82,6 +80,7 @@ async def test_ingestion_publishes_atomically_and_filters_before_ranking(tmp_pat
     from psycopg import sql
     from psycopg.conninfo import make_conninfo
 
+    from stock_rag.database import migrate
     from stock_rag.ingestion import ingest_manifest
     from stock_rag.retrieval import retrieve
 
@@ -128,9 +127,7 @@ async def test_ingestion_publishes_atomically_and_filters_before_ranking(tmp_pat
 
     model = Models()
     try:
-        async with await psycopg.AsyncConnection.connect(dsn) as db:
-            migration: object = Path("migrations/001_reports.sql").read_text()
-            await db.execute(cast(LiteralString, migration))
+        await migrate(dsn)
         model.fails = True
         with pytest.raises(RuntimeError, match="embedding server"):
             await ingest_manifest(dsn, model, manifest, pdf_dir)
