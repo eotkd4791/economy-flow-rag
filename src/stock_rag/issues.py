@@ -39,12 +39,16 @@ async def link_issue(
     version_id: str,
     instruments: list[Instrument],
 ) -> str:
-    """Create the issue once, then add any new documents and instruments to it."""
+    """Create the issue once, then add documents and instruments; config corrects date and title."""
     async with await psycopg.AsyncConnection.connect(dsn) as connection:
         cursor = await connection.execute(
             "INSERT INTO issues(id, issue_key, occurred_on, title, origin) "
-            "VALUES (%s,%s,%s,%s,%s) ON CONFLICT (issue_key) "
-            "DO UPDATE SET issue_key=excluded.issue_key RETURNING id::text",
+            "VALUES (%s,%s,%s,%s,%s) ON CONFLICT (issue_key) DO UPDATE SET "
+            "occurred_on=CASE WHEN excluded.origin='config' "
+            "THEN excluded.occurred_on ELSE issues.occurred_on END, "
+            "title=CASE WHEN excluded.origin='config' "
+            "THEN excluded.title ELSE issues.title END "
+            "RETURNING id::text",
             (uuid4(), issue_key, occurred_on, title, origin),
         )
         row = await cursor.fetchone()

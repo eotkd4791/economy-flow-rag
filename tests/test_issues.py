@@ -1,4 +1,5 @@
 from datetime import date
+from typing import Literal
 
 from economy import document
 
@@ -47,7 +48,29 @@ async def test_recollection_and_revisions_extend_one_issue(empty_schema: str) ->
     assert created == again
     for version in (first, revised):
         (issue,) = await find_issues(empty_schema, version_ids=[version])
-        assert issue.occurred_on == date(2026, 1, 15)
+        assert (issue.occurred_on, issue.title) == (date(2026, 1, 16), "금리 결정")
         assert issue.instruments == ["KRX:000660", "KRX:005930"]
     assert (await find_issues(empty_schema, issue_id=created))[0].title == "금리 결정"
     assert await find_issues(empty_schema, version_ids=[]) == []
+
+
+async def test_corrected_config_applies_but_a_filing_keeps_its_date(empty_schema: str) -> None:
+    await migrate(empty_schema)
+    version, _ = await save_document(empty_schema, document())
+    cases: tuple[tuple[Literal["config", "disclosure"], tuple[int, str]], ...] = (
+        ("config", (16, "정정")),
+        ("disclosure", (15, "원본")),
+    )
+    for origin, expected in cases:
+        for day, title in ((15, "원본"), (16, "정정")):
+            identifier = await link_issue(
+                empty_schema,
+                issue_key=f"{origin}:1",
+                occurred_on=date(2026, 1, day),
+                title=title,
+                origin=origin,
+                version_id=version,
+                instruments=[SAMSUNG],
+            )
+        (issue,) = await find_issues(empty_schema, issue_id=identifier)
+        assert (issue.occurred_on.day, issue.title) == expected
