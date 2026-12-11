@@ -1,0 +1,82 @@
+from datetime import date
+from pathlib import Path
+
+import pytest
+from pdf import make_pdf
+
+from stock_rag.policy_transport import Fetched
+from stock_rag.sources import SourceError
+from stock_rag.sources.central_bank import Bank, collect_central_bank, pdf_sections
+
+FIXTURES = Path(__file__).parent / "fixtures/economy/central_bank"
+PDF = make_pdf(
+    "Monetary policy report: inflation is expected to ease gradually this year.",
+    "The policy rate remains restrictive while growth stays moderate overall.",
+    pages=2,
+)
+FED = Bank(
+    provider="fed",
+    publisher="Federal Reserve",
+    language="en",
+    listing_url="https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+    link_pattern=r"monetary\d{8}a\d?\.(htm|pdf)$",
+)
+BOK = Bank(
+    provider="bok",
+    publisher="한국은행",
+    language="ko",
+    listing_url="https://www.bok.or.kr/portal/list.do",
+    link_pattern=r"/portal/(bbs/view|file/)",
+)
+
+
+def fetcher(listing: str, statement: str):
+    async def fetch(url: str) -> Fetched:
+        if url.endswith(("fomccalendars.htm", "list.do")):
+            body = (FIXTURES / listing).read_bytes()
+        elif url.endswith(".pdf"):
+            body = PDF
+        elif url.endswith("nttId=2"):
+            body = b"<html><body><p>no date</p></body></html>"
+        else:
+            body = (FIXTURES / statement).read_bytes()
+        return Fetched(url, body, "")
+
+    return fetch
+
+
+async def test_fed_html_and_pdf() -> None:
+    documents, undated = await collect_central_bank(
+        fetcher("fed_listing.html", "fed_statement.html"),
+        FED,
+        date(2026, 1, 1),
+        date(2026, 1, 31),
+    )
+    statement, note = documents
+    assert undated == 0
+    assert statement.title == "Federal Reserve issues FOMC statement"
+    assert (statement.published_at, statement.language) == (date(2026, 1, 28), "en")
+    assert note.title == "Implementation note"
+    assert [item.page for item in note.sections] == [1, 2]
+
+
+async def test_bok_html_and_pdf_skip_undated_links() -> None:
+    documents, undated = await collect_central_bank(
+        fetcher("bok_listing.html", "bok_statement.html"),
+        BOK,
+        date(2026, 1, 1),
+        date(2026, 3, 1),
+    )
+    assert undated == 1
+    assert [(item.provider, item.published_at) for item in documents] == [
+        ("bok", date(2026, 1, 15)),
+        ("bok", date(2026, 2, 26)),
+    ]
+    assert "기준금리를 유지" in documents[0].body
+    assert documents[1].sections[0].locator == "page 1"
+
+
+def test_scanned_or_non_pdf_content_is_rejected() -> None:
+    for payload in (make_pdf("x"), b"<html></html>"):
+        with pytest.raises(SourceError):
+            pdf_sections(payload)
