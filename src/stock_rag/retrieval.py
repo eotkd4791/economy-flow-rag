@@ -20,6 +20,10 @@ def processing_version(inference: EmbeddingIdentity) -> str:
     return f"pdf-page-table-800-overlap100-kiwi-v1:{inference.fingerprint}"
 
 
+def document_processing_version(inference: EmbeddingIdentity) -> str:
+    return f"doc-section-800-overlap100-kiwi-v1:{inference.fingerprint}"
+
+
 @lru_cache(maxsize=1)
 def _kiwi() -> Kiwi:
     return Kiwi(num_workers=1)

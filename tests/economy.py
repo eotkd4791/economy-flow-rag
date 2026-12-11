@@ -25,3 +25,24 @@ def document(text: str = "기준금리를 동결했다.", **changes: Any) -> Doc
     }
     values.update(changes)
     return DocumentInput(**values)
+
+
+class FakeModels:
+    """Deterministic local-inference stand-in; no network and no model."""
+
+    def __init__(self, fingerprint: str = "test-model") -> None:
+        self.fingerprint = fingerprint
+        self.fails = False
+        self.calls = 0
+
+    async def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        self.calls += 1
+        if self.fails:
+            raise RuntimeError("embedding server unavailable")
+        return [[1.0] + [0.0] * 767 for _ in texts]
+
+    async def embed_query(self, text: str) -> list[float]:
+        return [1.0] + [0.0] * 767
+
+    async def rerank(self, query: str, documents: list[str]) -> list[tuple[int, float]]:
+        return [(index, 1.0 - index * 0.01) for index in range(len(documents))]
