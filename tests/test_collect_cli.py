@@ -64,7 +64,7 @@ async def test_shipped_config_without_keys_reaches_only_the_keyless_reviewed_sou
     result = await invoke("collect", "--config", str(ROOT / "data/sources.json"))
     assert result.exit_code == 0, result.output
     report = json.loads(result.stdout[result.stdout.index("{") :])
-    assert report["summary"] == {"success": 1, "failed": 0, "skip": 8}
+    assert report["summary"] == {"success": 1, "failed": 0, "skip": 7}
     assert {item["reason"] for item in report["sources"]} == {
         None,
         "missing_key",
@@ -80,7 +80,7 @@ async def test_failed_source_exits_one_and_others_still_run(
     seen: list[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("DART_API_KEY", "k")
-    config = {**SHIPPED, "prices": [], "brokers": []}
+    config = {**SHIPPED, "prices": []}
     config["dart"] = {**config["dart"], "policy": {**config["dart"]["policy"], "terms": "allowed"}}
     path = tmp_path / "sources.json"
     path.write_text(json.dumps(config))

@@ -7,7 +7,7 @@ from pydantic import ValidationError
 from economy_flow_rag.domain import Evidence
 from economy_flow_rag.interfaces import DocumentEmbedder
 from economy_flow_rag.models import MessageInput
-from economy_flow_rag.retrieval import processing_version
+from economy_flow_rag.retrieval import document_processing_version
 from economy_flow_rag.workflow import validate_answer
 from economy_flow_rag.workflow_state import serialize_evidence
 
@@ -23,7 +23,9 @@ class DocumentsOnly:
 
 def test_document_embedder_contract_does_not_require_search_methods():
     embedder: DocumentEmbedder = DocumentsOnly()
-    assert processing_version(embedder) == "pdf-page-table-800-overlap100-kiwi-v1:documents-v1"
+    assert (
+        document_processing_version(embedder) == "doc-section-800-overlap100-kiwi-v1:documents-v1"
+    )
 
 
 def test_reversed_report_dates_rejected():
@@ -67,10 +69,10 @@ def test_whitespace_only_quote_cannot_ground_an_answer():
         report_id="r",
         title="리포트",
         company_code="005930",
-        publisher="하나증권",
+        publisher="예시기관",
         published_at=date(2026, 1, 30),
         page=1,
-        source_url="https://www.hanaw.com/source.pdf",
+        source_url="https://example.org/sample.pdf",
         content="매출은 10억원이다.",
     )
     assert (

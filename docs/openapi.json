@@ -588,12 +588,11 @@
                     "ecos",
                     "fred",
                     "central_bank",
-                    "brokerage_pdf",
                     "manual_html"
                   ]
                 },
                 "type": "array",
-                "maxItems": 7,
+                "maxItems": 6,
                 "minItems": 1
               },
               {

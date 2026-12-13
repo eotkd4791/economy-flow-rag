@@ -37,13 +37,6 @@
       }
     }
   ],
-  "brokers": [
-    {
-      "provider": "hana",
-      "policy": {"allowed_hosts": ["www.hanaw.com", "file.hanaw.com"], "terms": "unverified"},
-      "manifest": "reports.json"
-    }
-  ],
   "prices": [
     {
       "provider": "datagokr",

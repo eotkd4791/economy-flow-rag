@@ -1,13 +1,12 @@
 from datetime import date
 from typing import Any
 
-import psycopg
 from economy import FakeModels, document
 
 from economy_flow_rag.database import migrate
-from economy_flow_rag.document_ingestion import link_legacy_reports, publish_document
+from economy_flow_rag.document_ingestion import publish_document
 from economy_flow_rag.documents import Instrument
-from economy_flow_rag.retrieval import any_term_query, processing_version, retrieve
+from economy_flow_rag.retrieval import any_term_query, retrieve
 from economy_flow_rag.workflow_state import serialize_evidence
 
 APPLE = Instrument(market="US", symbol="AAPL")
@@ -69,48 +68,6 @@ async def test_only_the_latest_ready_version_is_searched(empty_schema: str) -> N
     await publish_document(empty_schema, FakeModels(), revised)
     new = await retrieve(empty_schema, FakeModels(), "금리", company_code="005930")
     assert [item.content for item in new] == ["기준금리를 인하했다."]
-
-
-async def test_bridged_report_is_replaced_only_by_a_ready_index(empty_schema: str) -> None:
-    await migrate(empty_schema)
-    bridged = document(
-        "메모리 전망이다.",
-        source_url="https://www.hanaw.com/a.pdf",
-        source_type="brokerage_pdf",
-        provider="hana",
-        instruments=[SAMSUNG],
-    )
-    vector = "[1" + ",0" * 767 + "]"
-    async with await psycopg.AsyncConnection.connect(empty_schema) as connection:
-        cursor = await connection.execute(
-            "INSERT INTO reports (id, sha256, processing_version, title, company_code,"
-            " publisher, published_at, source_url, status) VALUES (gen_random_uuid(), %s, %s,"
-            " 't', '005930', 'p', '2026-01-30', %s, 'ready') RETURNING id",
-            (bridged.raw_sha256, processing_version(FakeModels()), bridged.source_url),
-        )
-        report = await cursor.fetchone()
-        assert report
-        await connection.execute(
-            "INSERT INTO report_chunks (id, report_id, page, ordinal, content, search_text,"
-            " embedding) VALUES (gen_random_uuid(), %s, 1, 0, '기존 청크', '기존', %s::vector)",
-            (report[0], vector),
-        )
-    failing = FakeModels()
-    failing.fails = True
-    try:
-        await publish_document(empty_schema, failing, bridged)
-    except RuntimeError:
-        pass
-    async with await psycopg.AsyncConnection.connect(empty_schema) as connection:
-        cursor = await connection.execute("SELECT id::text FROM document_versions")
-        row = await cursor.fetchone()
-        assert row
-    await link_legacy_reports(empty_schema, row[0], bridged.raw_sha256)
-    only_legacy = await retrieve(empty_schema, FakeModels(), "전망")
-    assert [item.content for item in only_legacy] == ["기존 청크"]
-    await publish_document(empty_schema, FakeModels(), bridged)
-    replaced = await retrieve(empty_schema, FakeModels(), "전망")
-    assert [item.content for item in replaced] == ["메모리 전망이다."]
 
 
 async def test_content_that_returns_to_an_earlier_version_is_searched_again(

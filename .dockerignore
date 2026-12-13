@@ -2,7 +2,6 @@
 .env*
 .runtime
 .run
-data/pdfs
 dist
 __pycache__
 .pytest_cache

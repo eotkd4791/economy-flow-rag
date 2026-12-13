@@ -83,10 +83,10 @@ async def test_quote_is_resolved_from_original_text_instead_of_generated_copy() 
         report_id="report",
         title="리포트",
         company_code="005930",
-        publisher="하나증권",
+        publisher="예시기관",
         published_at=date(2026, 1, 30),
         page=1,
-        source_url="https://www.hanaw.com/report.pdf",
+        source_url="https://example.org/sample.pdf",
         content="2026년 영업이익은\n168조원으로 전망한다.",
     )
     async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as client:

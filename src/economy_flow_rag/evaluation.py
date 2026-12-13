@@ -17,13 +17,13 @@ from economy_flow_rag.retrieval import retrieve
 from economy_flow_rag.settings import Settings
 from economy_flow_rag.workflow import ABSTENTION, validate_answer
 
-Key = tuple[str, str | int | None, str | None]
+Key = tuple[str, str, str | None]
 
 
 async def ranking_keys(
     dsn: str, documents: list[Evidence], expected: list[dict[str, Any]]
 ) -> tuple[list[Key], set[Key]]:
-    """Reports match by URL and page; versioned documents by URL, content hash and locator."""
+    """Match by URL, content hash and locator; an expected entry missing any raises KeyError."""
     versions = [item.document_version_id for item in documents if item.document_version_id]
     hashes: dict[str, str] = {}
     if versions:
@@ -35,15 +35,11 @@ async def ranking_keys(
             hashes = dict(await cursor.fetchall())
     ranked: list[Key] = [
         (item.source_url, hashes[item.document_version_id], item.locator)
-        if item.document_version_id
-        else (item.source_url, item.page, None)
         for item in documents
+        if item.document_version_id
     ]
     wanted: set[Key] = {
-        (item["source_url"], item["content_sha256"], item["locator"])
-        if "content_sha256" in item
-        else (item["source_url"], item["page"], None)
-        for item in expected
+        (item["source_url"], item["content_sha256"], item["locator"]) for item in expected
     }
     return ranked, wanted
 
@@ -138,7 +134,7 @@ async def evaluate(
                     {
                         "generation": response,
                         "status_matches": response["status"] == case["expected_status"],
-                        "semantic_review": "required: compare answer_facts with original PDF",
+                        "semantic_review": "required: compare answer_facts with the source",
                     }
                 )
                 if injected:

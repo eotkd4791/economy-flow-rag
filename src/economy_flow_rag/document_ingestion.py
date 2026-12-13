@@ -1,15 +1,55 @@
 """Store a document version, then publish its search index only when every chunk is embedded."""
 
 import asyncio
+import re
 from typing import NamedTuple
 from uuid import uuid4
 
 import psycopg
 
 from economy_flow_rag.documents import DocumentInput, save_document
-from economy_flow_rag.ingestion import chunk_page
 from economy_flow_rag.interfaces import DocumentEmbedder
 from economy_flow_rag.retrieval import document_processing_version, tokenize, vector_literal
+
+
+def chunk_page(text: str) -> list[str]:
+    sections = re.split(r"(?=^(?:도표|표)\s*\d+[. :])", text, flags=re.MULTILINE)
+    return [chunk for section in sections for chunk in _chunk_section(section)]
+
+
+def _chunk_section(text: str) -> list[str]:
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    if not lines:
+        return []
+    header_lines = [
+        line
+        for line in lines[:14]
+        if "단위" in line
+        or re.search(r"20\d{2}[FP]", line)
+        or re.match(r"^(?:도표|표)\s*\d+", line)
+        or re.search(r"\((?:십억원|조원|백만원)\)", line)
+    ]
+    prefix = "\n".join(header_lines)[:800]
+    body = "\n".join(lines)
+    chunks = []
+    start = 0
+    while start < len(body):
+        end = min(start + 800, len(body))
+        if end < len(body):
+            boundary = body.rfind("\n", start + 400, end)
+            if boundary > start:
+                end = boundary
+        content = body[start:end].strip()
+        if content:
+            if prefix and not content.startswith(prefix):
+                content = prefix + "\n" + content
+            chunks.append(content)
+        if end == len(body):
+            break
+        overlap_start = max(start + 1, end - 100)
+        boundary = body.find("\n", overlap_start, end)
+        start = boundary + 1 if boundary >= 0 else overlap_start
+    return chunks
 
 
 class Published(NamedTuple):
@@ -65,14 +105,3 @@ async def publish_document(
                     ],
                 )
     return Published(version_id, created)
-
-
-async def link_legacy_reports(dsn: str, version_id: str, raw_sha256: str) -> None:
-    """Mark legacy reports built from the same PDF bytes as replaced by this version."""
-    async with await psycopg.AsyncConnection.connect(dsn) as connection:
-        await connection.execute(
-            "INSERT INTO legacy_document_links(report_id, version_id) "
-            "SELECT id, %s FROM reports WHERE sha256=%s "
-            "ON CONFLICT (report_id) DO UPDATE SET version_id=excluded.version_id",
-            (version_id, raw_sha256),
-        )

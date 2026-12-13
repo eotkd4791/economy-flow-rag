@@ -5,7 +5,6 @@ import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import asdict, dataclass
 from datetime import date, datetime, time, timedelta
-from pathlib import Path
 from typing import Literal
 from uuid import uuid4
 from zoneinfo import ZoneInfo
@@ -14,7 +13,7 @@ import psycopg
 from pydantic import BaseModel, ConfigDict, field_validator
 
 from economy_flow_rag.collection_policy import PolicySkip, SourcePolicy
-from economy_flow_rag.document_ingestion import link_legacy_reports, publish_document
+from economy_flow_rag.document_ingestion import publish_document
 from economy_flow_rag.documents import DocumentInput, Instrument, normalize_url
 from economy_flow_rag.interfaces import DocumentEmbedder
 from economy_flow_rag.issues import disclosure_key, link_issue
@@ -23,7 +22,6 @@ from economy_flow_rag.market_providers import Download, fetch_data_go_kr, fetch_
 from economy_flow_rag.policy_transport import USER_AGENT, PolicyTransport
 from economy_flow_rag.settings import Settings
 from economy_flow_rag.sources import Fetch, SeriesResult, macro_document
-from economy_flow_rag.sources.brokerage import collect_brokerage, load_manifest
 from economy_flow_rag.sources.central_bank import Bank, collect_central_bank
 from economy_flow_rag.sources.dart import collect_dart
 from economy_flow_rag.sources.ecos import EcosSeries, collect_ecos
@@ -68,12 +66,6 @@ class BankConfig(Strict):
     bank: Bank
 
 
-class BrokerConfig(Strict):
-    provider: str
-    policy: SourcePolicy
-    manifest: str
-
-
 class PriceConfig(Strict):
     provider: Literal["datagokr", "pykrx", "fdr", "yfinance"]
     policy: SourcePolicy
@@ -100,7 +92,6 @@ class CollectionConfig(Strict):
     ecos: EcosConfig
     fred: FredConfig
     central_banks: list[BankConfig]
-    brokers: list[BrokerConfig]
     prices: list[PriceConfig]
     issues: list[IssueConfig]
 
@@ -112,7 +103,6 @@ class CollectionConfig(Strict):
             "ecos",
             "fred",
             *(item.bank.provider for item in self.central_banks),
-            *(item.provider for item in self.brokers),
             *(f"prices-{item.provider}" for item in self.prices),
         ]
 
@@ -140,7 +130,6 @@ class Collector:
         self,
         settings: Settings,
         config: CollectionConfig,
-        config_dir: Path,
         inference: DocumentEmbedder,
         transport: PolicyTransport,
         *,
@@ -151,7 +140,6 @@ class Collector:
         self.settings = settings
         self.dsn = settings.database_url
         self.config = config
-        self.config_dir = config_dir
         self.inference = inference
         self.transport = transport
         self.maximum = maximum
@@ -166,8 +154,6 @@ class Collector:
             published = await publish_document(self.dsn, self.inference, document)
             outcome.created += published.created
             outcome.unchanged += not published.created
-            if document.source_type == "brokerage_pdf":
-                await link_legacy_reports(self.dsn, published.version_id, document.raw_sha256)
             key = disclosure_key(document)
             if key and document.instruments:
                 await link_issue(
@@ -266,18 +252,6 @@ class Collector:
 
         return run
 
-    def _broker(self, config: BrokerConfig) -> Runner:
-        async def run(outcome: Outcome, since: date, until: date) -> None:
-            reports = load_manifest(self.config_dir / config.manifest)
-            rejected: list[str] = []
-            documents = await collect_brokerage(
-                self._fetch(config.policy), config.provider, reports[: self.maximum], rejected
-            )
-            await self._publish(outcome, documents)
-            outcome.failed = len(rejected)
-
-        return run
-
     def _prices(self, config: PriceConfig) -> Runner:
         async def run(outcome: Outcome, since: date, until: date) -> None:
             if not config.instruments:
@@ -315,7 +289,6 @@ class Collector:
             self._ecos,
             self._fred,
             *(self._bank(item) for item in self.config.central_banks),
-            *(self._broker(item) for item in self.config.brokers),
             *(self._prices(item) for item in self.config.prices),
         ]
         return dict(zip(self.config.source_ids, runners, strict=True))

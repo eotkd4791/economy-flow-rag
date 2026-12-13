@@ -2,7 +2,7 @@
 
 [![check](https://github.com/eotkd4791/economy-flow-rag/actions/workflows/check.yml/badge.svg)](https://github.com/eotkd4791/economy-flow-rag/actions/workflows/check.yml)
 
-한·미 경제 흐름을 묻고 답하는 RAG다. DART·EDGAR 공시, ECOS·FRED 통계, 한국은행·Fed 결정문, 증권사 공개 PDF, 사용자가 넣은 링크를 근거로 답한다. 답변에는 실제 검색 원문에 있는지 검증한 인용이 붙는다. 이슈 전후의 주가·지수 등락은 모델이 아니라 서버가 저장된 시세로 계산해 붙인다. 후속 질문과 사용자가 명시한 설명 선호를 기억한다.
+한·미 경제 흐름을 묻고 답하는 RAG다. DART·EDGAR 공시, ECOS·FRED 통계, 한국은행·Fed 결정문, 사용자가 넣은 링크를 근거로 답한다. 답변에는 실제 검색 원문에 있는지 검증한 인용이 붙는다. 이슈 전후의 주가·지수 등락은 모델이 아니라 서버가 저장된 시세로 계산해 붙인다. 후속 질문과 사용자가 명시한 설명 선호를 기억한다.
 
 공부용 로컬 프로젝트다. 실행을 준비한 뒤 [60분 코드 학습](docs/learn-60-minutes.md)을 따라가거나, 추상적인 역할부터 보려면 [계약부터 읽는 순서](docs/code-reading.md)를 읽는다.
 
@@ -10,7 +10,7 @@
 
 | 한다 | 하지 않는다 |
 | --- | --- |
-| 공시·통계·중앙은행 자료·증권사 PDF·수동 링크 수집과 버전 관리 | 언론사 뉴스 수집 (아직 없음. 정부 보도자료·Guardian API가 후보) |
+| 공시·통계·중앙은행 자료·수동 링크 수집과 버전 관리 | 언론사 뉴스 수집 (아직 없음. 정부 보도자료·Guardian API가 후보) |
 | 키워드+벡터 하이브리드 검색, 로컬 리랭킹, 원문 인용 검증 | 웹 UI, 클라우드 배포 |
 | 이슈 뒤 1·5·20거래일 수익률과 지수 대비 초과수익률 계산 | 실시간 시세(일별만 저장), 자동 매매, 투자 조언 |
 | 대화 이력과 사용자 설명 선호 기억 | OCR, 로그인·유료벽 우회 |
@@ -67,19 +67,18 @@ scripts/local-models.sh start
 scripts/local-models.sh probe
 scripts/compose.sh up -d db
 uv run economy-flow-rag init
-uv run economy-flow-rag ingest
 uv run uvicorn economy_flow_rag.api:create_app --factory --host 127.0.0.1 --port 8000
 ```
 
 `start`는 기존 관리 서버와 다른 인증키를 감지하면 중지 후 재시작하도록 안내한다. `configure` 전에 모델 서버를 실행했다면 `scripts/local-models.sh stop` 후 다시 시작한다. `init`은 SQL migration과 LangGraph checkpoint 테이블을 설치한다. API 시작 자체는 DDL을 실행하지 않는다. DB는 이 프로젝트 전용 Docker volume과 localhost:55432를 쓴다. `scripts/compose.sh`는 `docker compose`와 `docker-compose`를 모두 지원한다.
 
-`ingest`는 처음 만든 증권사 PDF 경로(하나증권 리포트 3건)를 색인한다. 자동 수집을 켜기 전에도 질문을 해 볼 수 있는 최소 데이터다. 리포트 목록과 추출 기준은 [코퍼스 설명](docs/corpus.md), 원본 URL과 해시는 [manifest](data/reports.json)에 있다. 원본 PDF는 `data/pdfs/`에 내려받으며 Git과 Docker build context에서 제외된다. 같은 해시·처리 버전의 벡터는 다시 만들지 않는다.
+질문하려면 먼저 5절의 `collect`로 문서를 한 번 수집한다.
 
 CLI만으로도 같은 workflow를 실행할 수 있다. `ask`는 로컬 ASGI 앱에 인증된 요청을 보내므로 API 서버를 따로 띄우지 않아도 된다.
 
 ```bash
-uv run economy-flow-rag ask '2026년 1월 30일 리포트의 삼성전자 영업이익 전망과 근거는?' \
-  --company-code 005930 --published-from 2026-01-30 --published-to 2026-01-30
+uv run economy-flow-rag ask '삼성전자 최근 공시에서 메모리 사업 전망과 근거는?' \
+  --company-code 005930
 ```
 
 출력의 `thread_id`를 다음 `ask --thread-id ...`에 넣으면 프로세스를 종료한 뒤에도 대화가 이어진다. 종목·발행일 필터는 요청마다 명시한다. 날짜 필터는 문서 발행일이며 실적 대상 기간과 다르다. `request_id`를 재사용하면 완료된 응답을 다시 돌려주고, 같은 ID에 다른 질문을 보내면 409다.
@@ -160,7 +159,7 @@ uv run economy-flow-rag evaluate --live --maximum 1 --output data/evaluation-res
 
 `check.sh`는 Ruff lint·format, Pyright 타입 검사, pytest, 패키지 빌드, migration 포함 여부를 검사한다. DB 테스트는 무작위 schema에서 실행하고 끝에 그 schema만 지운다. `TEST_DATABASE_URL`이 없거나 skip된 테스트가 있으면 실패한다. 테스트는 외부 네트워크를 막고 테스트 DB(loopback:55432)만 허용하며, Gemini는 fake로 대체한다. fake 응답은 실호출 품질의 증거가 아니다.
 
-기본 `evaluate`는 로컬 검색만 평가하고, `--live`만 Gemini 생성까지 호출한다. 전체 live 평가는 `--maximum`을 생략한다. 평가셋은 증권사 PDF 경로의 [data/evaluation.json](data/evaluation.json)(19건)과 경제 출처의 [data/evaluation-economy.json](data/evaluation-economy.json)(34건)이다. 지표는 관련 원문 기준 Recall@5·MRR이며, 발췌와 숫자·단위·전망 여부는 원본과 함께 사람이 판독한다. 부분 실행 결과는 `complete:false`이며 서비스 오류를 근거 부족 답변으로 바꾸지 않는다.
+기본 `evaluate`는 로컬 검색만 평가하고, `--live`만 Gemini 생성까지 호출한다. 전체 live 평가는 `--maximum`을 생략한다. 평가셋은 [data/evaluation-economy.json](data/evaluation-economy.json)(17건)이다. 지표는 관련 원문 기준 Recall@5·MRR이며, 발췌와 숫자·단위·전망 여부는 원본과 함께 사람이 판독한다. 부분 실행 결과는 `complete:false`이며 서비스 오류를 근거 부족 답변으로 바꾸지 않는다.
 
 ## 7. 장애와 복구
 
@@ -183,7 +182,7 @@ scripts/compose.sh -p stock-report-rag stop db    # 55432 포트를 쓰는 이�
 uv sync --frozen
 scripts/compose.sh up -d db
 uv run economy-flow-rag init
-uv run economy-flow-rag ingest
+uv run economy-flow-rag collect
 ```
 
 `.env`에 이전 `DATABASE_URL`(`stock_rag` 사용자)을 직접 적어 두었다면 지우거나 새 값으로 바꾼다. 이전 launchd plist를 등록했다면 `launchctl bootout`으로 내리고 `schedule`로 다시 만든다. 이전 volume(`stock-report-rag_stock_rag_postgres`)은 필요 없음을 확인한 뒤 `docker volume rm`으로 직접 지운다.
