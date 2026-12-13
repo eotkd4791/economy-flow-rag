@@ -505,3 +505,20 @@ async def test_filters_keep_old_retry_hashes_and_conflict_on_change(configured: 
         ):
             payload = {"request_id": str(uuid4()), "question": "전망은?", **invalid}
             assert (await client.post(path, json=payload)).status_code == 422
+
+
+async def test_thread_returns_completed_turns_in_order(configured: Settings) -> None:
+    generator = ControlledGenerator()
+    async for client in client_for(configured, generator):
+        thread = (await client.post("/threads")).json()["id"]
+        assert (await client.get(f"/threads/{thread}")).json()["turns"] == []
+        ids = [str(uuid4()), str(uuid4())]
+        for request_id, question in zip(ids, ("전망은?", "그 이유는?"), strict=True):
+            body = {"request_id": request_id, "question": question}
+            assert (await client.post(f"/threads/{thread}/messages", json=body)).status_code == 200
+        turns = (await client.get(f"/threads/{thread}")).json()["turns"]
+        assert [turn["question"] for turn in turns] == ["전망은?", "그 이유는?"]
+        assert [turn["request_id"] for turn in turns] == ids
+        assert turns[0]["response"]["citations"][0]["chunk_id"] == "source-chunk"
+        other = await client.get(f"/threads/{thread}", headers={"Authorization": f"Bearer {BOB}"})
+        assert other.status_code == 404

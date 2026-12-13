@@ -139,11 +139,22 @@ class Database:
             if await unresolved.fetchone():
                 raise ConflictError("Recover the unresolved turn before starting a new request")
             await connection.execute(
-                "INSERT INTO message_requests(thread_id,request_id,payload_hash,status) "
-                "VALUES (%s,%s,%s,'pending')",
-                (thread_id, message.request_id, payload_hash),
+                "INSERT INTO message_requests(thread_id,request_id,payload_hash,status,question) "
+                "VALUES (%s,%s,%s,'pending',%s)",
+                (thread_id, message.request_id, payload_hash, message.question),
             )
         return None
+
+    async def turns(self, thread_id: UUID | str) -> list[dict[str, Any]]:
+        async with await psycopg.AsyncConnection[DictRow].connect(
+            self.dsn, row_factory=dict_row
+        ) as connection:
+            cursor = await connection.execute(
+                "SELECT request_id::text AS request_id,question,response FROM message_requests "
+                "WHERE thread_id=%s AND status='completed' ORDER BY created_at",
+                (thread_id,),
+            )
+            return await cursor.fetchall()
 
     async def complete_request(
         self, thread_id: str, request_id: UUID | str, response: dict[str, Any]
