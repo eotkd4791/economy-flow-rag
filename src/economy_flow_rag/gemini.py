@@ -34,7 +34,7 @@ class GenerationTimeout(GenerationError):
 
 
 class GenerationQuota(GenerationError):
-    """Retries ended on a 429 or a 5xx; waiting for the quota to reset is the only remedy."""
+    """Retries ended on a 429; waiting for the quota to reset is the only remedy."""
 
 
 class GenerationRejected(GenerationError):
@@ -99,7 +99,9 @@ class Gemini:
                 if error.code not in (429, 500, 502, 503, 504):
                     raise GenerationRejected("Gemini rejected the request") from error
                 if attempt == self.settings.max_retries:
-                    raise GenerationQuota("Gemini quota or availability limit reached") from error
+                    if error.code == 429:
+                        raise GenerationQuota("Gemini quota limit reached") from error
+                    raise GenerationError("Gemini is unavailable") from error
             except (ValidationError, json.JSONDecodeError) as error:
                 raise GenerationError("Gemini returned invalid structured output") from error
             await asyncio.sleep(0.5 * 2**attempt)

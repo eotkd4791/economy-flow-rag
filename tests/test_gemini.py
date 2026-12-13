@@ -112,9 +112,9 @@ async def test_quote_is_resolved_from_original_text_instead_of_generated_copy() 
 
 @pytest.mark.parametrize(
     ("status", "expected"),
-    [(429, GenerationQuota), (503, GenerationQuota), (403, GenerationRejected)],
+    [(429, GenerationQuota), (503, GenerationError), (403, GenerationRejected)],
 )
-async def test_quota_and_rejection_are_distinct_generation_errors(
+async def test_only_429_is_quota_and_a_403_is_rejection(
     status: int, expected: type[GenerationError]
 ) -> None:
     def handle(request: httpx.Request) -> httpx.Response:
@@ -130,8 +130,9 @@ async def test_quota_and_rejection_are_distinct_generation_errors(
             ),
         )
         try:
-            with pytest.raises(expected):
+            with pytest.raises(GenerationError) as raised:
                 await gateway.resolve("그 이유는?", [{"role": "user", "content": "삼성전자"}])
+            assert type(raised.value) is expected
         finally:
             await gateway.aclose()
 
