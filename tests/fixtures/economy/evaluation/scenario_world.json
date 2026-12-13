@@ -1,0 +1,140 @@
+{
+  "base_corpus": "corpus.json",
+  "documents": [
+    {
+      "source_url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260202000003",
+      "source_type": "dart",
+      "provider": "dart",
+      "language": "ko",
+      "title": "삼성전자 자기주식 취득 결정",
+      "publisher": "삼성전자",
+      "published_at": "2026-02-02",
+      "text": "삼성전자는 이사회에서 자기주식 취득을 결정했다. 취득 예정 금액은 3조원이며 취득 기간은 2026년 2월 3일부터 2026년 5월 2일까지다.",
+      "instruments": ["KRX:005930"]
+    },
+    {
+      "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019326000012/aapl-8k.htm",
+      "source_type": "edgar",
+      "provider": "sec",
+      "language": "en",
+      "title": "Apple Inc. 8-K",
+      "publisher": "Apple Inc.",
+      "published_at": "2026-02-02",
+      "text": "Apple's board authorized a new share repurchase program of up to $100 billion. The program has no expiration date.",
+      "instruments": ["US:AAPL"]
+    },
+    {
+      "source_url": "https://www.federalreserve.gov/data/sloos/sloos-202601.htm",
+      "source_type": "central_bank",
+      "provider": "fed",
+      "language": "en",
+      "title": "Senior Loan Officer Opinion Survey",
+      "publisher": "Federal Reserve",
+      "published_at": "2026-02-02",
+      "text": "Banks reported tighter standards for commercial real estate loans in the fourth quarter. Demand for household loans was little changed.",
+      "instruments": []
+    },
+    {
+      "source_url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260206000004",
+      "source_type": "dart",
+      "provider": "dart",
+      "language": "ko",
+      "title": "SK하이닉스 단일판매·공급계약 체결",
+      "publisher": "SK하이닉스",
+      "published_at": "2026-02-06",
+      "text": "SK하이닉스는 서버용 메모리 공급계약을 체결했다. 계약 금액은 2조원이며 계약 기간은 2026년 2월부터 2027년 1월까지다.",
+      "instruments": ["KRX:000660"]
+    },
+    {
+      "source_url": "https://blog.example.org/weekend",
+      "source_type": "manual_html",
+      "provider": "manual",
+      "language": "ko",
+      "title": "주말 점검 반도체 수출",
+      "publisher": "작성자",
+      "published_at": "2026-02-07",
+      "text": "2월 첫 주 반도체 수출이 전년 같은 기간보다 늘었다. 서버용 메모리 수요가 배경으로 꼽힌다.",
+      "instruments": []
+    },
+    {
+      "source_url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20260318a.htm",
+      "source_type": "central_bank",
+      "provider": "fed",
+      "language": "en",
+      "title": "FOMC statement",
+      "publisher": "Federal Reserve",
+      "published_at": "2026-03-18",
+      "text": "The Committee decided to maintain the target range for the federal funds rate. Labor market conditions remain solid and inflation has eased somewhat.",
+      "instruments": []
+    }
+  ],
+  "issues": [
+    {
+      "issue_key": "config:bok-2026-01-15",
+      "title": "한국은행 기준금리 동결 (2026-01)",
+      "occurred_on": "2026-01-15",
+      "source_url": "https://www.bok.or.kr/portal/bbs/view.do?nttId=1",
+      "instruments": [{"key": "KRX:105560", "name": "KB금융"}]
+    },
+    {
+      "issue_key": "config:fomc-2026-01",
+      "title": "FOMC 금리 동결 (2026-01)",
+      "occurred_on": "2026-01-29",
+      "source_url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20260128a.htm",
+      "instruments": [{"key": "KRX:000660", "name": "SK하이닉스"}]
+    },
+    {
+      "issue_key": "config:fomc-2026-03",
+      "title": "FOMC 금리 동결 (2026-03)",
+      "occurred_on": "2026-03-19",
+      "source_url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20260318a.htm",
+      "instruments": [{"key": "KRX:000660", "name": "SK하이닉스"}]
+    }
+  ],
+  "market": {
+    "first_session": "2026-01-02",
+    "last_session": "2026-04-30",
+    "holidays": ["2026-02-16", "2026-02-17", "2026-02-18", "2026-03-02"],
+    "instruments": {
+      "KRX:105560": {
+        "default_close": "100000",
+        "closes": {
+          "2026-01-14": "100000",
+          "2026-01-15": "101000",
+          "2026-01-21": "98700",
+          "2026-02-11": "106000"
+        }
+      },
+      "KRX:000660": {
+        "default_close": "210000",
+        "closes": {
+          "2026-01-28": "210000",
+          "2026-01-29": "213000",
+          "2026-02-04": "199500",
+          "2026-03-03": "231000",
+          "2026-03-18": "240000",
+          "2026-03-19": "237600",
+          "2026-03-25": "252000",
+          "2026-04-15": "228000"
+        }
+      },
+      "INDEX:KOSPI": {
+        "default_close": "2500.00",
+        "closes": {
+          "2026-01-14": "2500.00",
+          "2026-01-15": "2512.50",
+          "2026-01-21": "2550.00",
+          "2026-02-11": "2575.50",
+          "2026-01-28": "2500.00",
+          "2026-01-29": "2510.00",
+          "2026-02-04": "2525.00",
+          "2026-03-03": "2650.00",
+          "2026-03-18": "2600.00",
+          "2026-03-19": "2587.00",
+          "2026-03-25": "2678.00",
+          "2026-04-15": "2652.00"
+        }
+      }
+    }
+  }
+}
