@@ -18,7 +18,7 @@ dependencies = [
   "typer>=0.15,<1",
   "beautifulsoup4>=4.13,<5",
   "finance-datareader>=0.9,<1",
-  "pykrx>=1.0,<2",
+  "pykrx>=1.2,<2",
   "yfinance>=0.2,<2",
   "pandas>=2.2,<4",
 ]
