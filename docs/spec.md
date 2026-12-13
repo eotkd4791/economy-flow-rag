@@ -19,7 +19,7 @@ x.com, threads.net, threads.com, tossinvest.com, blog.naver.com, seekingalpha.co
 - 기존 citation의 report_id, publisher, published_at, page, source_url, quote를 유지한다. 없는 chunk와 원문에 없는 발췌를 거부하고 정규화 후 4자 미만 발췌도 거부한다. 검증 실패는 한 번 repair 후 insufficient_evidence다. 출처 구조 검증은 의미적 정답 보증이 아니다.
 - Bearer 인증, 사용자별 소유권(타 사용자 404), 선호 CRUD, 대화 복원, request_id 멱등성, thread lock, pending/failed 복구, 401/404/409/422/503/504 오류, X-Request-ID, 로그 비밀정보 제거를 유지한다.
 - checkpoint의 dict/list/string/빈 dict 표현과 기존 필드 이름을 읽을 수 있어야 한다. 새 필드는 기본값이 있으며 과거 완료 응답은 재생성하지 않는다. API 시작 시 DDL은 하지 않고 `migrate()`와 CLI `init`을 유지한다.
-- 모든 기존 테스트의 검증 의미를 유지한다. 제거한 PDF 경로의 평가 사례 19건은 ADR 0005로 함께 뺐다. 확장 필드로 OpenAPI가 바뀌면 snapshot만 정확히 재생성한다.
+- 모든 기존 테스트의 검증 의미를 유지한다. 하나증권 사례 15건은 ADR 0005로 제거했고 근거 부족 3건과 프롬프트 인젝션 1건은 유지했다. 확장 필드로 OpenAPI가 바뀌면 snapshot만 정확히 재생성한다.
 
 ## 문서·정책 계약
 

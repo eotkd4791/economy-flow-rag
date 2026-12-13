@@ -8,7 +8,7 @@
 | --- | --- |
 | `src/economy_flow_rag/interfaces.py:8` | Generator/DocumentEmbedder/SearchInference 유지, 수집 SourceAdapter·PolicyTransport·MarketProvider는 소비자별 Protocol 추가. |
 | `src/economy_flow_rag/document_ingestion.py` | 문서 수집의 청크 분할·atomic publish. 제거된 PDF 경로의 `ingestion.py`에서 청크 분할만 옮겨 왔다. |
-| `src/economy_flow_rag/retrieval.py:53` | ready document index를 필터 후 RRF/rerank. |
+| `src/economy_flow_rag/retrieval.py:64` | ready document index를 필터 후 RRF/rerank. |
 | `src/economy_flow_rag/api.py:10`, `api_runtime.py:31` | create_app(generator=..., inference=..., retriever=...) 유지. optional keyword-only market context 의존성 추가 가능, 기존 positional 인자 유지. |
 | `src/economy_flow_rag/database.py:23`, `:106` | migrate() 파일 순서·advisory lock 유지. request hash는 새 기본 필드 때문에 과거 retry가 깨지지 않도록 호환 hash를 검증. |
 | `src/economy_flow_rag/workflow_state.py:82`, `workflow.py:31` | 기존 직렬화·복원 보존, 새 optional 필드는 없는 checkpoint에서도 기본값. |
