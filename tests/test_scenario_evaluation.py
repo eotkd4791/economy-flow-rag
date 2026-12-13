@@ -216,9 +216,10 @@ async def test_case_runs_through_the_workflow_and_matches_the_oracle(tmp_path: P
     assert row["judges"]["moves_ok"] and row["judges"]["disclaimer_ok"]
     assert result["complete"] and result["measurement_status"] == "measured"
     assert result["summary"] == {
-        "by_scenario": {"S2": {"passed": 1, "cases": 1}},
+        "by_scenario": {"S2": {"passed": 1, "cases": 1, "errors": 0}},
         "passed": 1,
         "cases": 1,
+        "errors": 0,
     }
     assert not await schema_exists(result["schema"])
     generator = Scripted(fomc, "FOMC 동결 뒤 평균은 표본이 적다.")
@@ -273,8 +274,16 @@ async def test_a_failed_case_is_recorded_and_the_next_one_runs(tmp_path: Path) -
         pause=0,
     )
     assert [row["status"] for row in result["results"]] == ["error", "error"]
-    assert generator.calls == 2 and result["measurement_status"] == "measured"
-    assert result["summary"]["passed"] == 0
+    assert generator.calls == 2 and result["measurement_status"] == "partial"
+    assert result["summary"] == {
+        "by_scenario": {
+            "S2": {"passed": 0, "cases": 0, "errors": 1},
+            "S3": {"passed": 0, "cases": 0, "errors": 1},
+        },
+        "passed": 0,
+        "cases": 0,
+        "errors": 2,
+    }
 
 
 async def test_without_a_generator_only_retrieval_runs(tmp_path: Path) -> None:

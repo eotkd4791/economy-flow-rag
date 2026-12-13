@@ -254,22 +254,30 @@ async def run_case(graph: Graph, case: ScenarioCase) -> list[dict[str, Any]]:
 
 
 def summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
-    cases = Counter(row["scenario"] for row in rows)
+    """`cases` counts judged cases only; a case that errored is counted in `errors` instead."""
+    scenarios = sorted({row["scenario"] for row in rows})
+    cases = Counter(row["scenario"] for row in rows if row["status"] == "measured")
     wins = Counter(row["scenario"] for row in rows if row["passed"])
+    errors = Counter(row["scenario"] for row in rows if row["status"] == "error")
     return {
         "by_scenario": {
-            name: {"passed": wins[name], "cases": cases[name]} for name in sorted(cases)
+            name: {"passed": wins[name], "cases": cases[name], "errors": errors[name]}
+            for name in scenarios
         },
         "passed": sum(wins.values()),
-        "cases": len(rows),
+        "cases": sum(cases.values()),
+        "errors": sum(errors.values()),
     }
 
 
 def measurement_status(rows: list[dict[str, Any]], judged: bool) -> str:
-    measured = sum(row["status"] != "not_measured" for row in rows)
+    measured = sum(row["status"] == "measured" for row in rows)
+    errored = sum(row["status"] == "error" for row in rows)
     if not judged:
         return "retrieval_only" if measured else "not_measured"
-    return "measured" if measured == len(rows) else "partial" if measured else "not_measured"
+    if measured == len(rows):
+        return "measured"
+    return "partial" if measured or errored else "not_measured"
 
 
 async def evaluate_scenarios(

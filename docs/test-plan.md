@@ -73,7 +73,7 @@ uv run economy-flow-rag evaluate-scenarios --output data/evaluation-results-scen
 uv run economy-flow-rag evaluate-scenarios --live --output data/evaluation-results-scenarios.json
 ```
 
-runner는 `settings.database_url` 안에 `scenario_<hex>` schema를 만들어 migrate, 문서 색인(로컬 임베딩), 시세·이슈 저장을 하고 사례의 턴을 같은 thread에서 `build_workflow`로 실행한 뒤 schema를 지운다(실패해도). 결과 파일은 사례마다 갱신하며 끝나기 전에는 `complete:false`다. Gemini가 429로 재시도를 마치면 남은 사례를 `not_measured`로 표시하고 멈추고, 키 누락·거절도 우회 없이 멈춘다. 재시도 뒤에도 남는 5xx와 그 밖의 생성 오류는 그 사례를 `error`로 기록하고 계속한다. 임베딩 서버가 없으면 `not_measured`다.
+runner는 `settings.database_url` 안에 `scenario_<hex>` schema를 만들어 migrate, 문서 색인(로컬 임베딩), 시세·이슈 저장을 하고 사례의 턴을 같은 thread에서 `build_workflow`로 실행한 뒤 schema를 지운다(실패해도). 결과 파일은 사례마다 갱신하며 끝나기 전에는 `complete:false`다. Gemini가 429로 재시도를 마치면 남은 사례를 `not_measured`로 표시하고 멈추고, 키 누락·거절도 우회 없이 멈춘다. 재시도 뒤에도 남는 5xx와 그 밖의 생성 오류는 그 사례를 `error`로 기록하고 계속한다. `error` 사례는 판정한 사례(`cases`)에 세지 않고 시나리오별·전체 `errors`로 따로 보고하며, 하나라도 있으면 `measurement_status`는 `partial`이다. 임베딩 서버가 없으면 `not_measured`다.
 
 한계: world는 `as_of`로 필터되지 않아 사례 시점보다 늦은 문서(예: 2/11 CPI)도 검색 후보다. 상대 시점 기능이 생기면 `as_of`로 걸러야 한다. S1의 "새 소식과 배경을 섞지 않음"은 새 소식 문서를 모두 인용했는지로만 판정하고 구간 구분 자체는 사람이 본다.
 
