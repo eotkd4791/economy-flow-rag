@@ -1,11 +1,17 @@
 import json
 
 import httpx
+import pytest
 from google import genai
 from google.genai import types
 from pydantic import SecretStr
 
-from economy_flow_rag.gemini import Gemini
+from economy_flow_rag.gemini import (
+    Gemini,
+    GenerationError,
+    GenerationQuota,
+    GenerationRejected,
+)
 from economy_flow_rag.models import ResolvedQuestion
 from economy_flow_rag.settings import Settings
 
@@ -102,3 +108,38 @@ async def test_quote_is_resolved_from_original_text_instead_of_generated_copy() 
             assert result.citations[0].chunk_id == "source"
         finally:
             await gateway.aclose()
+
+
+@pytest.mark.parametrize(
+    ("status", "expected"),
+    [(429, GenerationQuota), (503, GenerationQuota), (403, GenerationRejected)],
+)
+async def test_quota_and_rejection_are_distinct_generation_errors(
+    status: int, expected: type[GenerationError]
+) -> None:
+    def handle(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(status, json={"error": {"code": status, "message": "no"}})
+
+    gateway = Gemini(Settings(gemini_api_key=SecretStr("test-only"), max_retries=0))
+    await gateway.aclose()
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as client:
+        gateway.client = genai.Client(
+            api_key="test-only",
+            http_options=types.HttpOptions(
+                httpx_async_client=client, retry_options=types.HttpRetryOptions(attempts=1)
+            ),
+        )
+        try:
+            with pytest.raises(expected):
+                await gateway.resolve("그 이유는?", [{"role": "user", "content": "삼성전자"}])
+        finally:
+            await gateway.aclose()
+
+
+async def test_missing_key_is_a_rejection() -> None:
+    gateway = Gemini(Settings(gemini_api_key=SecretStr("")))
+    try:
+        with pytest.raises(GenerationRejected):
+            await gateway.resolve("그 이유는?", [{"role": "user", "content": "삼성전자"}])
+    finally:
+        await gateway.aclose()
