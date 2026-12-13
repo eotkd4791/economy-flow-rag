@@ -7,7 +7,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Any, Literal
 from urllib.parse import quote
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, model_validator
 
 from economy_flow_rag.collection_policy import PolicySkip
 from economy_flow_rag.market_data import Observation, Series
@@ -18,7 +18,12 @@ PAGE = 1000
 
 
 class EcosSeries(BaseModel):
-    """`releases` maps an ECOS TIME value to the verified announcement date."""
+    """`releases` maps an ECOS TIME value to the verified announcement date.
+
+    `"same_day"` is for a daily series whose value for day D is known on D, such as the
+    won-dollar reference rate fixed that morning from the previous day's trades; every
+    returned day is stored with `released_at` equal to that day.
+    """
 
     model_config = ConfigDict(extra="forbid")
     area: Literal["interest_rate", "price", "exchange_rate", "housing"]
@@ -27,7 +32,13 @@ class EcosSeries(BaseModel):
     cycle: Literal["D", "M", "Q", "A"]
     title: str
     unit: str
-    releases: dict[str, date]
+    releases: dict[str, date] | Literal["same_day"]
+
+    @model_validator(mode="after")
+    def same_day_is_daily(self) -> "EcosSeries":
+        if self.releases == "same_day" and self.cycle != "D":
+            raise ValueError("same_day releases need a daily cycle")
+        return self
 
 
 def period(time: str, cycle: str) -> tuple[date, date]:
@@ -65,11 +76,11 @@ def parse_observations(rows: list[dict[str, Any]], config: EcosSeries) -> Series
     observations: list[Observation] = []
     skipped = 0
     for row in rows:
-        released = config.releases.get(row["TIME"])
+        start, end = period(row["TIME"], config.cycle)
+        released = start if config.releases == "same_day" else config.releases.get(row["TIME"])
         if released is None:
             skipped += 1
             continue
-        start, end = period(row["TIME"], config.cycle)
         try:
             value = Decimal((row.get("DATA_VALUE") or "").replace(",", ""))
         except InvalidOperation:
