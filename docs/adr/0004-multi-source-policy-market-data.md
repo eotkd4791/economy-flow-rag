@@ -56,7 +56,7 @@
 | 소비자물가지수 총지수 | 901Y009 / 0 | M, 2020=100 | 기준월 2025-01 ~ 2026-11은 국가데이터처 [2025년](https://kostat.go.kr/ansk/file/schedule_2025.pdf)·[2026년](https://kostat.go.kr/ansk/file/schedule_2026.pdf) 보도계획의 공표일. 키는 `YYYYMM`. |
 | 원/달러 매매기준율 | 731Y001 / 0000001 | D, 원 | `"same_day"`: D일 값은 D일에 발표된 것으로 본다. |
 
-- 기준금리는 결정 시리즈다. ECOS 일별 값은 역일 단위(710행)지만 회의일 외 날짜는 `releases`에 없어 저장하지 않는다.
+- 기준금리는 결정 시리즈다. ECOS 일별 값은 역일 단위(710행)지만 회의일 외 날짜는 `releases`에 없어 저장하지 않으며, 목록의 마지막 키 이전의 미등재 행은 의도된 건너뜀이라 `release_date_unverified`로 세지 않는다. 마지막 키보다 뒤의 행만 미확인으로 센다. 회의일 16일 모두 ECOS 값이 결정 금리와 같다(2025-01-16 3.00, 2025-02-25 2.75, 2025-05-29 2.50, 2026-07-16 2.75, 2026-08-27 3.00, 2026-11-26 3.25 등). 회의 당일 오전에 결정이 발표된다.
 - 매매기준율은 전 영업일(D-1) 오전 9시~오후 3시 30분 은행간 현물환 거래의 거래량 가중평균을 D일 아침에 고시한 값이다(2차 출처 [KB Think](https://kbthink.com/dictionary/view.html?dictId=KED-00001414)와 종가 기사 대조: ECOS 20250321=1459.2는 3/20 거래 평균, 20251218=1478.6). D일 장 시작 때 이미 알려진 값이라 `released_at = D`로 둔다. 1차 출처(서울외국환중개)와 ECOS DB의 실제 반영 시각은 확인하지 못했다.
 - 소비자물가 2025-12월분은 2025-12-31에 공표됐다(같은 달 말일). 2026-12월분은 공표 예정(2026-12-31)이라 `releases`에 없다. 실제 공표일이 계획표와 다른 달이 있는지는 개별 보도자료로 대조하지 않았고, 2025-01·2025-02·2025-12·2026-11만 기사로 대조했다.
 - 값이 바뀌는 경우: 이 코드는 `macro_observations`를 덮어쓰지 않는다. 고유 키는 `(series_id, period_start, period_end, vintage_key, content_sha256)`이고 `vintage_key`는 발표일이다([market_data.py](../../src/economy_flow_rag/market_data.py) `save_observations`, [005_market_data.sql](../../migrations/005_market_data.sql)). 같은 발표일에 값이 달라져 다시 받으면 `content_sha256`이 달라 새 행이 추가되고 옛 행은 남는다. 같은 값이면 `ON CONFLICT DO NOTHING`이다. 반면 `macro_series`의 `title`·`unit`·`frequency`는 `ON CONFLICT DO UPDATE`로 덮어쓴다.

@@ -99,6 +99,12 @@ async def test_listed_daily_releases_still_skip_unlisted_days() -> None:
     ]
 
 
+async def test_unlisted_days_inside_the_listed_range_are_not_unverified() -> None:
+    result = await collect_daily({"20260105": "2026-01-05", "20260107": "2026-01-07"})
+    assert result.skipped == 0
+    assert [item.period_end for item in result.observations] == [date(2026, 1, 5)]
+
+
 def test_same_day_release_needs_a_daily_cycle() -> None:
     with pytest.raises(ValueError, match="same_day"):
         EcosSeries.model_validate(

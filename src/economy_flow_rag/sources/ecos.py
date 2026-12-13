@@ -20,6 +20,10 @@ PAGE = 1000
 class EcosSeries(BaseModel):
     """`releases` maps an ECOS TIME value to the verified announcement date.
 
+    A returned row that is not listed counts as unverified only when it is later than the last
+    listed key; unlisted rows inside the range are intentional skips, such as the daily base
+    rate on days without a decision.
+
     `"same_day"` is for a daily series whose value for day D is known on D, such as the
     won-dollar reference rate fixed that morning from the previous day's trades; every
     returned day is stored with `released_at` equal to that day.
@@ -79,7 +83,7 @@ def parse_observations(rows: list[dict[str, Any]], config: EcosSeries) -> Series
         start, end = period(row["TIME"], config.cycle)
         released = start if config.releases == "same_day" else config.releases.get(row["TIME"])
         if released is None:
-            skipped += 1
+            skipped += row["TIME"] > max(config.releases, default="")
             continue
         try:
             value = Decimal((row.get("DATA_VALUE") or "").replace(",", ""))
