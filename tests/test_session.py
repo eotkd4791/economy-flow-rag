@@ -9,6 +9,7 @@ from economy_flow_rag.inference import LocalInference
 from economy_flow_rag.settings import Settings
 
 COOKIE = {"Cookie": f"efr_session={ALICE}"}
+SAME_ORIGIN = {"Origin": "http://test"}
 
 
 async def web_client(
@@ -29,20 +30,22 @@ async def web_client(
 
 async def test_session_cookie_is_issued_checked_and_cleared(configured: Settings) -> None:
     async for client in web_client(configured):
-        wrong = await client.post("/session", json={"token": "x" * 30})
+        wrong = await client.post("/session", json={"token": "x" * 30}, headers=SAME_ORIGIN)
         assert wrong.status_code == 401
         assert "set-cookie" not in wrong.headers
-        issued = await client.post("/session", json={"token": ALICE})
+        issued = await client.post("/session", json={"token": ALICE}, headers=SAME_ORIGIN)
         assert issued.status_code == 204
         cookie = issued.headers["set-cookie"]
         assert cookie.startswith(f"efr_session={ALICE}")
         assert "HttpOnly" in cookie and "SameSite=strict" in cookie and "Path=/" in cookie
         assert "Secure" not in cookie and "Max-Age" not in cookie
-        cleared = await client.delete("/session")
+        cleared = await client.delete("/session", headers=SAME_ORIGIN)
         assert cleared.status_code == 204
         assert "Max-Age=0" in cleared.headers["set-cookie"]
     async for client in web_client(configured, base_url="https://test"):
-        issued = await client.post("/session", json={"token": ALICE})
+        issued = await client.post(
+            "/session", json={"token": ALICE}, headers={"Origin": "https://test"}
+        )
         assert "Secure" in issued.headers["set-cookie"]
 
 
@@ -68,3 +71,18 @@ async def test_cookie_authenticates_and_mutations_require_same_origin(
         assert bearer.status_code == 201
         stale = await client.get("/preferences", headers={"Cookie": "efr_session=" + "y" * 30})
         assert stale.status_code == 401
+
+
+async def test_sign_in_and_sign_out_require_same_origin(configured: Settings) -> None:
+    async for client in web_client(configured):
+        for origin in ({"Origin": "http://evil.example"}, {"Origin": "http://test:8080"}, {}):
+            denied = await client.post("/session", json={"token": ALICE}, headers=origin)
+            assert denied.status_code == 403, origin
+            assert denied.json()["error"]["code"] == "FORBIDDEN"
+            assert "set-cookie" not in denied.headers
+            denied = await client.delete("/session", headers=origin)
+            assert denied.status_code == 403, origin
+            assert "set-cookie" not in denied.headers
+        issued = await client.post("/session", json={"token": ALICE}, headers=SAME_ORIGIN)
+        assert issued.status_code == 204
+        assert (await client.delete("/session", headers=SAME_ORIGIN)).status_code == 204

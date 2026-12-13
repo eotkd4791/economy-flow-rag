@@ -64,6 +64,12 @@ def user_for_token(config: Settings, token: str) -> str | None:
     return found
 
 
+def require_same_origin(request: Request) -> None:
+    """Rejects a request whose Origin header is missing or differs from the request's origin."""
+    if request.headers.get("origin") != f"{request.url.scheme}://{request.url.netloc}":
+        raise ForbiddenError("Cross-origin request rejected")
+
+
 def authentication_dependency(config: Settings) -> Callable[[Request], str]:
     def user(request: Request) -> str:
         authorization = request.headers.get("authorization", "")
@@ -72,10 +78,8 @@ def authentication_dependency(config: Settings) -> Callable[[Request], str]:
             return user_id
         cookie = request.cookies.get(SESSION_COOKIE)
         if cookie and (user_id := user_for_token(config, cookie)):
-            if request.method not in SAFE_METHODS and request.headers.get("origin") != (
-                f"{request.url.scheme}://{request.url.netloc}"
-            ):
-                raise ForbiddenError("Cross-origin request rejected")
+            if request.method not in SAFE_METHODS:
+                require_same_origin(request)
             return user_id
         raise AuthenticationError("Authentication required")
 
