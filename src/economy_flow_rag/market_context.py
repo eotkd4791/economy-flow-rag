@@ -9,6 +9,13 @@ from economy_flow_rag.issues import find_issues
 from economy_flow_rag.models import MessageInput
 from economy_flow_rag.settings import Settings
 
+MOVES_HEADING = "저장된 시세로 계산한 이슈 전후 등락 (인과관계를 뜻하지 않습니다):"
+
+
+def model_text(answer: str) -> str:
+    """The answer without the paragraph `describe_moves` appends to it."""
+    return answer.partition("\n\n" + MOVES_HEADING)[0]
+
 
 def stored_market_context(settings: Settings) -> MarketContext:
     async def context(message: MessageInput, cited: list[Evidence]) -> list[MarketMove]:
@@ -53,7 +60,7 @@ def _percent(value: Decimal | None) -> str:
 
 
 def describe_moves(moves: list[MarketMove]) -> str:
-    lines = ["저장된 시세로 계산한 이슈 전후 등락 (인과관계를 뜻하지 않습니다):"]
+    lines = [MOVES_HEADING]
     for move in moves:
         label = f"- {move.issue_title} ({move.issue_date}) {move.instrument} {move.horizon}거래일"
         if move.unavailable_reason:

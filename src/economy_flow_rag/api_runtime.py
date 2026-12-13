@@ -10,13 +10,11 @@ from langgraph.graph.state import CompiledStateGraph
 
 from economy_flow_rag.api_http import JsonFormatter, logger
 from economy_flow_rag.database import Database
-from economy_flow_rag.domain import Evidence
 from economy_flow_rag.gemini import Gemini
 from economy_flow_rag.inference import LocalInference
 from economy_flow_rag.interfaces import Generator, MarketContext, Retriever, RuntimeInference
 from economy_flow_rag.market_context import stored_market_context
-from economy_flow_rag.models import MessageInput
-from economy_flow_rag.retrieval import retrieve
+from economy_flow_rag.retrieval import bind_retriever
 from economy_flow_rag.settings import Settings
 from economy_flow_rag.workflow import State, TurnInput, build_workflow
 
@@ -55,25 +53,13 @@ def create_lifespan(
         if selected_generator is None:
             raise RuntimeError("Generation backend is missing")
 
-        async def search(query: str, message: MessageInput) -> list[Evidence]:
-            return await retrieve(
-                config.database_url,
-                local,
-                query,
-                message.company_code,
-                message.published_from,
-                message.published_to,
-                list(message.source_types) if message.source_types else None,
-                message.instrument,
-            )
-
         try:
             async with AsyncPostgresSaver.from_conn_string(config.database_url) as saver:
                 app.state.runtime = Runtime(
                     Database(config.database_url),
                     build_workflow(
                         selected_generator,
-                        retriever or search,
+                        retriever or bind_retriever(config.database_url, local),
                         saver,
                         market_context or stored_market_context(config),
                     ),

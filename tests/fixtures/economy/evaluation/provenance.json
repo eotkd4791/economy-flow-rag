@@ -1,1 +1,4 @@
-{"*": "synthetic corpus written for evaluation; not real disclosures or statistics"}
+{
+  "*": "synthetic corpus written for evaluation; not real disclosures or statistics",
+  "scenario_world.json": "synthetic documents, issue links and daily KRX bars for the S1-S5 scenario evaluation; prices are invented and flat between the key dates, and the expected moves in data/evaluation-scenarios.json were calculated by hand"
+}

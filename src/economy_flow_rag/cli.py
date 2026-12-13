@@ -19,9 +19,11 @@ from economy_flow_rag.collection_policy import PolicyRejected, PolicySkip
 from economy_flow_rag.database import Database, migrate
 from economy_flow_rag.document_ingestion import publish_document
 from economy_flow_rag.evaluation import evaluate
+from economy_flow_rag.gemini import Gemini
 from economy_flow_rag.inference import LocalInference
 from economy_flow_rag.models import MessageInput
 from economy_flow_rag.policy_transport import PolicyTransport
+from economy_flow_rag.scenario_evaluation import DEFAULT_WORLD, evaluate_scenarios
 from economy_flow_rag.schedule import host_timezone, launch_agent
 from economy_flow_rag.settings import Settings
 from economy_flow_rag.sources import SourceError
@@ -112,6 +114,31 @@ def evaluate_command(
     if live and not settings.gemini_api_key.get_secret_value():
         raise typer.BadParameter("Set GEMINI_API_KEY before using --live")
     result = asyncio.run(evaluate(settings, fixture, output, live, maximum))
+    display({key: value for key, value in result.items() if key != "results"})
+    typer.echo(f"Detailed results: {output}")
+
+
+@app.command("evaluate-scenarios")
+def evaluate_scenarios_command(
+    live: bool = False,
+    fixture: Path = Path("data/evaluation-scenarios.json"),
+    world: Path = DEFAULT_WORLD,
+    output: Path = Path("data/evaluation-results-scenarios.json"),
+) -> None:
+    """Run the S1-S5 scenarios in a scratch schema; --live also calls Gemini and judges."""
+    settings = Settings()
+    if live and not settings.gemini_api_key.get_secret_value():
+        raise typer.BadParameter("Set GEMINI_API_KEY before using --live")
+
+    async def run() -> dict[str, object]:
+        gemini = Gemini(settings) if live else None
+        try:
+            return await evaluate_scenarios(settings, fixture, output, gemini, world)
+        finally:
+            if gemini:
+                await gemini.aclose()
+
+    result = asyncio.run(run())
     display({key: value for key, value in result.items() if key != "results"})
     typer.echo(f"Detailed results: {output}")
 

@@ -10,7 +10,13 @@ from kiwipiepy import Kiwi
 from psycopg.rows import DictRow, dict_row
 
 from economy_flow_rag.domain import Evidence as Evidence
-from economy_flow_rag.interfaces import DocumentEmbedder, EmbeddingIdentity, SearchInference
+from economy_flow_rag.interfaces import (
+    DocumentEmbedder,
+    EmbeddingIdentity,
+    Retriever,
+    SearchInference,
+)
+from economy_flow_rag.models import MessageInput
 
 
 class Inference(DocumentEmbedder, SearchInference, Protocol): ...
@@ -172,3 +178,21 @@ async def retrieve(
         seen.add(index)
         result.append(ordered[index].model_copy(update={"score": score}))
     return sorted(result, key=lambda item: -item.score)[:5]
+
+
+def bind_retriever(dsn: str, inference: SearchInference) -> Retriever:
+    """The workflow's retriever: the message's filters applied to `retrieve`."""
+
+    async def search(query: str, message: MessageInput) -> list[Evidence]:
+        return await retrieve(
+            dsn,
+            inference,
+            query,
+            message.company_code,
+            message.published_from,
+            message.published_to,
+            list(message.source_types) if message.source_types else None,
+            message.instrument,
+        )
+
+    return search

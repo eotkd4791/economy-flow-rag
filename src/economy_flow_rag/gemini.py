@@ -33,6 +33,14 @@ class GenerationTimeout(GenerationError):
     pass
 
 
+class GenerationQuota(GenerationError):
+    """Retries ended on a 429; waiting for the quota to reset is the only remedy."""
+
+
+class GenerationRejected(GenerationError):
+    """The key is missing or Gemini refused the request; retrying cannot help."""
+
+
 class Gemini:
     def __init__(self, settings: Settings):
         self.settings = settings
@@ -52,7 +60,7 @@ class Gemini:
         max_tokens: int,
     ) -> ResponseModel:
         if not self.settings.gemini_api_key.get_secret_value():
-            raise GenerationError("GEMINI_API_KEY is not configured")
+            raise GenerationRejected("GEMINI_API_KEY is not configured")
         for attempt in range(self.settings.max_retries + 1):
             started = time.monotonic()
             try:
@@ -89,9 +97,11 @@ class Gemini:
                     raise GenerationError("Gemini connection failed") from error
             except errors.APIError as error:
                 if error.code not in (429, 500, 502, 503, 504):
-                    raise GenerationError("Gemini rejected the request") from error
+                    raise GenerationRejected("Gemini rejected the request") from error
                 if attempt == self.settings.max_retries:
-                    raise GenerationError("Gemini quota or availability limit reached") from error
+                    if error.code == 429:
+                        raise GenerationQuota("Gemini quota limit reached") from error
+                    raise GenerationError("Gemini is unavailable") from error
             except (ValidationError, json.JSONDecodeError) as error:
                 raise GenerationError("Gemini returned invalid structured output") from error
             await asyncio.sleep(0.5 * 2**attempt)

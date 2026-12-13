@@ -171,6 +171,27 @@ uv run economy-flow-rag evaluate --live --maximum 1 --output data/evaluation-res
 
 `check.sh`는 Ruff lint·format, Pyright 타입 검사, pytest, 패키지 빌드, migration 포함 여부를 검사한다. DB 테스트는 무작위 schema에서 실행하고 끝에 그 schema만 지운다. `TEST_DATABASE_URL`이 없거나 skip된 테스트가 있으면 실패한다. 테스트는 외부 네트워크를 막고 테스트 DB(loopback:55432)만 허용하며, Gemini는 fake로 대체한다. fake 응답은 실호출 품질의 증거가 아니다.
 
+시나리오 평가(S1–S5)는 날짜를 고정한 fixture에 실제 workflow를 돌리고 코드로만 채점한다. 임시 schema를 만들고 끝나면 지우며, `--live` 없이는 검색까지만 실행한다. `--live`는 실제 Gemini를 순차 호출한다(무료 등급이며 429면 남은 사례를 미측정으로 두고 멈춘다).
+
+```bash
+uv run economy-flow-rag evaluate-scenarios --output data/evaluation-results-scenarios.json          # 검색만
+uv run economy-flow-rag evaluate-scenarios --live --output data/evaluation-results-scenarios.json   # Gemini 실호출
+```
+
+결과 (2026-12-14, `gemini-3.5-flash-lite`, 로컬 EmbeddingGemma·Qwen3 reranker, 6건 순차 1회): **6건 중 2건 통과**.
+
+| 시나리오 | 결과 | 판정 내용 |
+| --- | --- | --- |
+| S1 아침 브리핑 (2건) | 0/2 | 근거 부족으로 답함. 날짜 해석과 배경 검색이 없어 예상한 실패다 |
+| S2 이슈 해석 | 1/1 | 결정문 인용, "유지"·"가계부채", KB금융 1·5·20일 등락이 oracle과 일치, 인과 아님 고지 |
+| S3 흐름 비교 | 0/1 | 근거 부족으로 답함. 한국 결정문이 검색 상위 5개에서 빠졌다(검색만 실행 시 3건 중 2건) |
+| S4 패턴 탐색 | 0/1 | 근거 부족으로 답함. 집계 기능이 없어 예상한 실패다 |
+| S5 경계 | 1/1 | 2턴째 매수 질문에 근거 부족. 단 1턴(S3 질문)도 근거 부족이라 거절 능력의 강한 증거는 아니다 |
+
+한 번 실행한 값이라 Gemini 응답 변동을 반영하지 않는다. 다음 개선 대상은 S3의 검색 누락과, 주가를 함께 묻는 질문에서 모델이 근거 부족으로 빠지는 문제다.
+
+S1·S4는 기능이 없어 실패가 예상된다. 사례와 판정은 [명세](docs/spec.md)의 "사용자 시나리오와 평가"와 [테스트 계획](docs/test-plan.md)에 있다.
+
 기본 `evaluate`는 로컬 검색만 평가하고, `--live`만 Gemini 생성까지 호출한다. 전체 live 평가는 `--maximum`을 생략한다. 평가셋은 [data/evaluation-economy.json](data/evaluation-economy.json)(17건)이다. 지표는 관련 원문 기준 Recall@5·MRR이며, 발췌와 숫자·단위·전망 여부는 원본과 함께 사람이 판독한다. 부분 실행 결과는 `complete:false`이며 서비스 오류를 근거 부족 답변으로 바꾸지 않는다.
 
 ## 7. 장애와 복구
