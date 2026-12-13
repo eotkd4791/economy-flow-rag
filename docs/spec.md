@@ -10,7 +10,7 @@
 
 x.com, threads.net, threads.com, tossinvest.com, blog.naver.com, seekingalpha.com 및 해당 하위 도메인은 자동 등록·수집을 거부한다. 수동 입력은 사용자가 지정한 URL 한 건만 읽으며 링크 탐색, 로그인·유료벽·접근 차단 우회는 하지 않는다. 수동 모드에도 이용약관과 접근 제한을 적용한다.
 
-월~금 07:00 Asia/Seoul에 launchd가 `stock-rag collect` 한 번을 실행한다. ECOS/FRED/DART 키는 나중에 사용자가 제공한다. 테스트와 평가는 실제 Gemini를 절대 호출하지 않는다. 외부 API 실호출은 사용자가 별도로 실행하는 smoke에 한정한다. 웹 UI, 클라우드 배포, 자동 매매, 실시간 시세, OCR, 유료 fallback은 범위 밖이다.
+월~금 07:00 Asia/Seoul에 launchd가 `economy-flow-rag collect` 한 번을 실행한다. ECOS/FRED/DART 키는 나중에 사용자가 제공한다. 테스트와 평가는 실제 Gemini를 절대 호출하지 않는다. 외부 API 실호출은 사용자가 별도로 실행하는 smoke에 한정한다. 웹 UI, 클라우드 배포, 자동 매매, 실시간 시세, OCR, 유료 fallback은 범위 밖이다.
 
 ## 보존할 계약
 

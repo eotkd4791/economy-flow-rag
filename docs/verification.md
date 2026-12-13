@@ -1,5 +1,7 @@
 # 검증 결과
 
+> 경제 흐름 RAG 전환·이름 변경(economy-flow-rag) 전의 기록이다. 본문의 `stock_rag`·`stock-rag` 경로와 명령은 당시 이름이다.
+
 ## 경제 RAG 확장 (2026-12-11)
 
 macOS Apple Silicon. 아래 출력은 독립 리뷰와 재리뷰 지적을 고친 코드 HEAD `fa4fa95`의 실행이다. 모든 수집 fixture는 synthetic이며 **실제 공급자 API·Gemini는 한 번도 호출하지 않았다.**

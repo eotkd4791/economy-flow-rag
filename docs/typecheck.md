@@ -1,5 +1,7 @@
 # 에디터와 프로젝트 타입 검사 정렬
 
+> 경제 흐름 RAG 전환·이름 변경(economy-flow-rag) 전의 기록이다. 본문의 `stock_rag`·`stock-rag` 경로와 명령은 당시 이름이다.
+
 ## 문제와 완료 기준
 mypy strict는 통과하지만 실제 Neovim basedpyright 1.40.2에서 오류가 발생한다. 명시적 프로젝트 Python으로 재현되므로 LSP 재설치가 아닌 코드 타입 표현과 검사 설정을 고친다.
 

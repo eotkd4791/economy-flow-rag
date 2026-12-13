@@ -6,13 +6,13 @@
 
 | 기존 근거 | 보존·확장 방식 |
 | --- | --- |
-| `src/stock_rag/interfaces.py:8` | Generator/DocumentEmbedder/SearchInference 유지, 수집 SourceAdapter·PolicyTransport·MarketProvider는 소비자별 Protocol 추가. |
-| `src/stock_rag/ingestion.py:23`, `:188` | 하나증권 allowlist·캐시·PDF 추출·atomic publish 보존. 신규 문서 수집은 별도 document_ingestion.py, 기존 경로는 bridge로 통합. |
-| `src/stock_rag/retrieval.py:53` | legacy reports와 새 ready document index를 합쳐 필터 후 RRF/rerank; 이전 처리 fingerprint 호환을 보존. |
-| `src/stock_rag/api.py:10`, `api_runtime.py:31` | create_app(generator=..., inference=..., retriever=...) 유지. optional keyword-only market context 의존성 추가 가능, 기존 positional 인자 유지. |
-| `src/stock_rag/database.py:23`, `:106` | migrate() 파일 순서·advisory lock 유지. request hash는 새 기본 필드 때문에 과거 retry가 깨지지 않도록 호환 hash를 검증. |
-| `src/stock_rag/workflow_state.py:82`, `workflow.py:31` | 기존 직렬화·복원 보존, 새 optional 필드는 없는 checkpoint에서도 기본값. |
-| `src/stock_rag/answer_validation.py:19` | chunk/quote 검증 유지, PDF 아닌 위치와 검증된 숫자 문단 추가. |
+| `src/economy_flow_rag/interfaces.py:8` | Generator/DocumentEmbedder/SearchInference 유지, 수집 SourceAdapter·PolicyTransport·MarketProvider는 소비자별 Protocol 추가. |
+| `src/economy_flow_rag/ingestion.py:23`, `:188` | 하나증권 allowlist·캐시·PDF 추출·atomic publish 보존. 신규 문서 수집은 별도 document_ingestion.py, 기존 경로는 bridge로 통합. |
+| `src/economy_flow_rag/retrieval.py:53` | legacy reports와 새 ready document index를 합쳐 필터 후 RRF/rerank; 이전 처리 fingerprint 호환을 보존. |
+| `src/economy_flow_rag/api.py:10`, `api_runtime.py:31` | create_app(generator=..., inference=..., retriever=...) 유지. optional keyword-only market context 의존성 추가 가능, 기존 positional 인자 유지. |
+| `src/economy_flow_rag/database.py:23`, `:106` | migrate() 파일 순서·advisory lock 유지. request hash는 새 기본 필드 때문에 과거 retry가 깨지지 않도록 호환 hash를 검증. |
+| `src/economy_flow_rag/workflow_state.py:82`, `workflow.py:31` | 기존 직렬화·복원 보존, 새 optional 필드는 없는 checkpoint에서도 기본값. |
+| `src/economy_flow_rag/answer_validation.py:19` | chunk/quote 검증 유지, PDF 아닌 위치와 검증된 숫자 문단 추가. |
 | `tests/test_ingestion.py:120` | 현재 테스트가 001 SQL만 직접 읽는다. fixture 정리 커밋에서 migrate()로 바꾸되 기존 assertions 유지. |
 | `scripts/check.sh:4`, `pyproject.toml:48` | uv sync --frozen·Ruff·Pyright·pytest·build 유지, skip 검출·신규 migration 패키징 검사 추가. |
 
@@ -82,9 +82,9 @@ request hash: 새 필터가 전부 기본값이면 기존 5개 필드 직렬화 
 
 `data/sources.json`에 source_id, provider, allowed_hosts, discovery URL/series/corp/CIK 목록, 최소 간격, policy 검토 링크·시각·허용 범위, lookback, instrument mapping을 둔다. API 키는 Settings의 SecretStr 환경변수 DART_API_KEY/ECOS_API_KEY/FRED_API_KEY, SEC_USER_AGENT에는 실제 연락처를 사용한다. 키나 연락처를 fixture로 복사하지 않는다.
 
-`stock-rag collect --config data/sources.json`은 모든 자동 adapter와 시세 adapter를 실행한다. 기본 window는 마지막 성공일−7일에서 현재까지, 초기 30일이며 장기 20거래일 계산에 부족하면 unavailable로 표시한다. 조회 범위 override --from/--to를 지원한다. 한 출처 실패 후 다음 출처를 실행하고 summary JSON을 출력한다. 실패가 있으면 종료 1, 설정 오류 2, 전부 success/skip이면 0이다. missing_key/policy_unverified/robots_denied/no_new_data 사유를 구별한다. 등록한 차단 도메인은 실행 전 2로 거부한다.
+`economy-flow-rag collect --config data/sources.json`은 모든 자동 adapter와 시세 adapter를 실행한다. 기본 window는 마지막 성공일−7일에서 현재까지, 초기 30일이며 장기 20거래일 계산에 부족하면 unavailable로 표시한다. 조회 범위 override --from/--to를 지원한다. 한 출처 실패 후 다음 출처를 실행하고 summary JSON을 출력한다. 실패가 있으면 종료 1, 설정 오류 2, 전부 success/skip이면 0이다. missing_key/policy_unverified/robots_denied/no_new_data 사유를 구별한다. 등록한 차단 도메인은 실행 전 2로 거부한다.
 
-수동 경로는 `stock-rag collect-link URL --metadata PATH`로 확정한다. URL 하나의 본문만 처리하며 자동 registry에 추가하지 않는다. `stock-rag schedule --output PATH`는 plist를 생성만 한다. Label=dev.holali.stock-rag.collect, 절대 ProgramArguments(.venv/bin/stock-rag, collect, --config, 절대 경로), WorkingDirectory·로그 경로, StartCalendarInterval 5개(Weekday 1..5, Hour 7, Minute 0), RunAtLoad=false·KeepAlive=false. launchd 달력은 시스템 시간대를 따르므로 생성 시 macOS 시간대가 Asia/Seoul인지 검증하고 다르면 명시적으로 실패한다. TZ 환경변수만으로 스케줄 시간대를 보장한다고 쓰지 않는다. sleep 중 실행 지연과 전원 꺼짐 중 미실행 가능성을 README에 설명한다. 실제 launchctl 등록은 이번 구현 검증에 필요 없다.
+수동 경로는 `economy-flow-rag collect-link URL --metadata PATH`로 확정한다. URL 하나의 본문만 처리하며 자동 registry에 추가하지 않는다. `economy-flow-rag schedule --output PATH`는 plist를 생성만 한다. Label=dev.holali.economy-flow-rag.collect, 절대 ProgramArguments(.venv/bin/economy-flow-rag, collect, --config, 절대 경로), WorkingDirectory·로그 경로, StartCalendarInterval 5개(Weekday 1..5, Hour 7, Minute 0), RunAtLoad=false·KeepAlive=false. launchd 달력은 시스템 시간대를 따르므로 생성 시 macOS 시간대가 Asia/Seoul인지 검증하고 다르면 명시적으로 실패한다. TZ 환경변수만으로 스케줄 시간대를 보장한다고 쓰지 않는다. sleep 중 실행 지연과 전원 꺼짐 중 미실행 가능성을 README에 설명한다. 실제 launchctl 등록은 이번 구현 검증에 필요 없다.
 
 ## 추가 의존성
 

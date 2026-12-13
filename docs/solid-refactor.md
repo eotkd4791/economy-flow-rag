@@ -1,5 +1,7 @@
 # 계약부터 읽는 RAG 구조로 정리한다
 
+> 경제 흐름 RAG 전환·이름 변경(economy-flow-rag) 전의 기록이다. 본문의 `stock_rag`·`stock-rag` 경로와 명령은 당시 이름이다.
+
 ## 목표와 완료 기준
 
 사용자가 요청한 작업은 타입 오류 수정과 SOLID 원칙에 따른 가독성 개선이다. 새 기능이나 프레임워크 전환은 포함하지 않는다. 먼저 현재 변경분을 cf3dc2d에 보존했다. 사용자 요청의 작업 전 커밋을 우선한 snapshot이며, 이 시점의 basedpyright는 17 errors·351 warnings로 실패한다. Ruff·format·mypy는 통과하고 실제 PostgreSQL을 사용하는 기존 테스트 38개가 통과했다.

@@ -33,7 +33,7 @@ scripts/local-models.sh probe
 `0.0.0.0`은 LAN에서도 연결될 수 있으므로 신뢰할 수 있는 로컬 개발망에서만 사용한다. 비-loopback 실행은 키가 없으면 거절한다. API 키는 권한 0600 파일로 서버에 전달하므로 process 인자에는 나타나지 않는다. CORS는 localhost로 제한하고 웹 UI는 끈다. 컨테이너는 `EMBEDDING_URL=http://host.docker.internal:8091`, `RERANKING_URL=http://host.docker.internal:8092`와 같은 키를 사용한다. 키를 바꿀 때는 반드시 서버를 stop한 뒤 start한다. host 프로세스는 Gemini/API 인증 비밀값을 전달받지 않는다.
 
 ## 읽을 코드와 계약
-`src/stock_rag/inference.py`가 전체 adapter다.
+`src/economy_flow_rag/inference.py`가 전체 adapter다.
 
 1. 문서는 `title: none | text: {content}`, 질문은 `task: search result | query: {query}`로 변환한다. 입력 목적에 맞는 서로 다른 prefix를 적용하되 모델과 공간은 같다.
 2. `/v1/embeddings`의 차원 768·응답 개수·index·유한값·0이 아닌 norm을 확인하고 L2 정규화한다. 최대 16개씩, 문서당 4,000자, 질문당 2,000자로 제한한다. 모델의 token context가 먼저 초과되면 조용히 자르지 않고 오류로 처리한다.
@@ -42,7 +42,7 @@ scripts/local-models.sh probe
 5. 네트워크·timeout·429·일시적 5xx에만 최대 두 번 재시도한다. 인증 실패와 잘못된 JSON·벡터는 재시도하지 않는다. timeout은 `InferenceTimeout`, 나머지는 `InferenceError`로 API 경계에 전달한다.
 
 ## 실제 관측
-검증 환경의 두 파일을 실제로 로드했다. query 1개와 한국어 문서 2개에서 모두 768차원, 정규화 norm 1을 관측했다. 삼성전자 DRAM 가격 상승 문장이 점심 메뉴 문장보다 높게 재평가되었다. 별도 초기 smoke의 score는 관련 문장 `0.999705`, 무관 문장 `0.0000085`였다. 이는 endpoint·파일 호환성의 확인이며 전체 증권 리포트 검색 품질을 입증하지 않는다. 품질은 별도 평가 질문으로 측정한다.
+검증 환경의 두 파일을 실제로 로드했다. query 1개와 한국어 문서 2개에서 모두 768차원, 정규화 norm 1을 관측했다. 삼성전자 DRAM 가격 상승 문장이 점심 메뉴 문장보다 높게 재평가되었다. 별도 초기 smoke의 score는 관련 문장 `0.999705`, 무관 문장 `0.0000085`였다. 이는 endpoint·파일 호환성의 확인이며 수집 자료 전반의 검색 품질을 입증하지 않는다. 품질은 별도 평가 질문으로 측정한다.
 
 HTTP 대체 응답 테스트는 `uv run pytest tests/test_inference.py -q`, 실제 파일 검증은 `scripts/local-models.sh probe`다. 후자는 Gemini API를 호출하지 않는다.
 

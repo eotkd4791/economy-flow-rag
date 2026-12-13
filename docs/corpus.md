@@ -1,4 +1,6 @@
-# 학습 리포트와 평가셋
+# 증권사 PDF(legacy) 학습 코퍼스와 평가셋
+
+이 문서는 기존 증권사 PDF 경로의 코퍼스(`data/reports.json`, `data/evaluation.json`)를 설명한다. 경제 흐름 RAG의 평가셋은 `data/evaluation-economy.json`과 `tests/fixtures/economy/evaluation/corpus.json`이며 [테스트 계획](test-plan.md)과 [경제 확장 설계](economy-design.md)에서 다룬다.
 
 ## 출처와 보관
 `data/reports.json`은 증권사 공식 HTTPS PDF 3건의 URL·발행일·기업·검수한 SHA-256을 고정한다. 본문은 재배포하지 않고 `data/pdfs/`에 다운로드한다. 공식 원문이 교체되면 해시 오류로 중단한다. 새 버전은 원문을 확인한 뒤 manifest와 평가셋을 함께 갱신한다. 공개 접근 가능하다는 사실이 재배포 권한을 뜻하지는 않는다.

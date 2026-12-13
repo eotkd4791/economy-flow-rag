@@ -7,8 +7,8 @@
 ```bash
 uv sync --frozen --python 3.12
 scripts/compose.sh up -d db
-scripts/compose.sh exec -T db pg_isready -U stock_rag -d stock_rag
-export TEST_DATABASE_URL=postgresql://stock_rag:local-rag-password@127.0.0.1:55432/stock_rag
+scripts/compose.sh exec -T db pg_isready -U economy_flow_rag -d economy_flow_rag
+export TEST_DATABASE_URL=postgresql://economy_flow_rag:local-rag-password@127.0.0.1:55432/economy_flow_rag
 scripts/check.sh
 ```
 
@@ -56,10 +56,10 @@ DB는 실제 Postgres이며 테스트별 무작위 schema 생성·삭제만 한�
 로컬 모델 서버가 준비되면 synthetic corpus를 별도 평가 schema에 index한 뒤 아래 명령을 실행하고 corpus/model fingerprint·양성 표본 수·Recall@5·MRR·complete 여부를 기록한다. 미준비면 결과의 measurement_status=not_measured, reason을 기록하고 점수를 0이나 과거 성적으로 채우지 않는다. 이는 pytest skip이 아니다.
 
 ```bash
-uv run stock-rag evaluate --fixture data/evaluation-economy.json --output data/evaluation-results-economy.json
+uv run economy-flow-rag evaluate --fixture data/evaluation-economy.json --output data/evaluation-results-economy.json
 ```
 
-평가의 기존 `--live`는 수동 사용을 위해 유지하되 경제 RAG 작업과 테스트에서는 실행하지 않는다. 테스트는 네트워크 guard로 실제 Gemini 송신을 차단한다. 로컬 모델 평가는 외부 API 네트워크 허용과 다르며 pytest 밖에서 별도로 수행한다. 외부 데이터 smoke는 미래 수동 명령 `stock-rag collect --source SOURCE_ID --smoke --maximum 1`로만 실행하고 이번에는 실행하지 않는다. 이 명령도 같은 policy 경계를 통과하며 Gemini는 사용하지 않는다.
+평가의 기존 `--live`는 수동 사용을 위해 유지하되 경제 RAG 작업과 테스트에서는 실행하지 않는다. 테스트는 네트워크 guard로 실제 Gemini 송신을 차단한다. 로컬 모델 평가는 외부 API 네트워크 허용과 다르며 pytest 밖에서 별도로 수행한다. 외부 데이터 smoke는 미래 수동 명령 `economy-flow-rag collect --source SOURCE_ID --smoke --maximum 1`로만 실행하고 이번에는 실행하지 않는다. 이 명령도 같은 policy 경계를 통과하며 Gemini는 사용하지 않는다.
 
 ## 구현 전 기준선
 
