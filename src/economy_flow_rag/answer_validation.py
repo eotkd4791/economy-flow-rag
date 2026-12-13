@@ -6,7 +6,7 @@ from economy_flow_rag.domain import Evidence
 from economy_flow_rag.models import AnswerDraft
 from economy_flow_rag.workflow_state import ValidatedAnswer, ValidatedCitation
 
-ABSTENTION = "수집된 리포트에서 질문에 답할 충분한 근거를 확인하지 못했습니다."
+ABSTENTION = "수집된 자료에서 질문에 답할 충분한 근거를 확인하지 못했습니다."
 
 
 def normalize(text: str) -> str:
