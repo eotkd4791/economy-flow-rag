@@ -50,7 +50,7 @@ DB는 실제 Postgres이며 테스트별 무작위 schema 생성·삭제만 한�
 
 ## 검색 평가와 금지 경계
 
-평가 사례는 최소 14개이며 6 source_type별 최소 2개를 둔다(제거한 PDF 경로의 19건과 PDF 출처 사례는 ADR 0005로 뺐다). 추가 사례에 한→영·영→한 각각 2개 이상, 혼합 질문, 출처/종목/날짜 필터, 근거 부족·문서 내 지시 공격을 포함한다. expected는 source_url+content_sha256+locator(PDF page 포함)이며 URL/page 형식도 읽는다. fake embedding 테스트는 지표 실측으로 보고하지 않는다.
+평가 사례는 최소 14개이며 6 source_type별 최소 2개를 둔다(하나증권 사례 15건을 제거하고 근거 부족 3건과 프롬프트 인젝션 1건은 유지했다. ADR 0005). 추가 사례에 한→영·영→한 각각 2개 이상, 혼합 질문, 출처/종목/날짜 필터, 근거 부족·문서 내 지시 공격을 포함한다. expected는 source_url+content_sha256+locator를 모두 요구하며, 하나라도 없으면 평가가 KeyError로 실패한다. fake embedding 테스트는 지표 실측으로 보고하지 않는다.
 
 로컬 모델 서버가 준비되면 synthetic corpus를 별도 평가 schema에 index한 뒤 아래 명령을 실행하고 corpus/model fingerprint·양성 표본 수·Recall@5·MRR·complete 여부를 기록한다. 미준비면 결과의 measurement_status=not_measured, reason을 기록하고 점수를 0이나 과거 성적으로 채우지 않는다. 이는 pytest skip이 아니다.
 

@@ -2,12 +2,13 @@ import json
 from datetime import date
 from pathlib import Path
 
+import pytest
 from economy import FakeModels, document
 
 from economy_flow_rag.database import migrate
 from economy_flow_rag.document_ingestion import publish_document
 from economy_flow_rag.documents import DocumentInput, Instrument
-from economy_flow_rag.evaluation import evaluate
+from economy_flow_rag.evaluation import evaluate, ranking_keys
 from economy_flow_rag.inference import InferenceError
 from economy_flow_rag.settings import Settings
 
@@ -105,3 +106,8 @@ async def test_missing_model_server_is_reported_as_not_measured(
     )
     assert result["measurement_status"] == "not_measured" and result["reason"]
     assert result["mean_recall_at_5"] is None and result["mrr"] is None
+
+
+async def test_expected_evidence_without_content_keys_fails_loudly(empty_schema: str) -> None:
+    with pytest.raises(KeyError):
+        await ranking_keys(empty_schema, [], [{"source_url": "https://a.test/a", "page": 1}])
