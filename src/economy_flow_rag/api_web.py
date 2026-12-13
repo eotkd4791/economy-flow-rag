@@ -10,6 +10,7 @@ from economy_flow_rag.api_http import (
     SESSION_COOKIE,
     AuthenticationError,
     require_same_origin,
+    session_value,
     user_for_token,
 )
 from economy_flow_rag.settings import Settings
@@ -43,7 +44,7 @@ def register_web(app: FastAPI, config: Settings) -> None:
         response = Response(status_code=204)
         response.set_cookie(
             SESSION_COOKIE,
-            body.token,
+            session_value(body.token),
             path="/",
             httponly=True,
             samesite="strict",
