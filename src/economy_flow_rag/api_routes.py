@@ -49,7 +49,11 @@ def register_routes(app: FastAPI, config: Settings) -> None:
     ) -> dict[str, Any]:
         await service.db.owns(thread_id, user_id)
         snapshot = await service.graph.aget_state({"configurable": {"thread_id": str(thread_id)}})
-        return {"id": str(thread_id), "history": snapshot.values.get("history", [])}
+        return {
+            "id": str(thread_id),
+            "history": snapshot.values.get("history", []),
+            "turns": await service.db.turns(thread_id),
+        }
 
     @app.delete("/threads/{thread_id}", status_code=204)
     async def delete_thread(

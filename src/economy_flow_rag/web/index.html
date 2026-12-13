@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f7f6f2">
+<title>경제 흐름 질문</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header class="bar">
+  <h1>경제 흐름 질문</h1>
+  <div class="bar-actions">
+    <button type="button" id="new-thread" class="button" hidden>새 대화</button>
+    <button type="button" id="logout" class="button" hidden>로그아웃</button>
+  </div>
+</header>
+<main>
+  <section id="login" class="panel" aria-labelledby="login-title" hidden>
+    <h2 id="login-title">토큰을 입력하세요</h2>
+    <form id="login-form" novalidate>
+      <label for="token">접근 토큰</label>
+      <p id="token-help" class="help">서버를 시작할 때 설정한 토큰(.env의 AUTH_TOKENS)을 입력하세요. 이 화면은 토큰을 저장하지 않습니다.</p>
+      <input id="token" name="token" type="password" autocomplete="current-password" aria-describedby="token-help token-error" spellcheck="false">
+      <p id="token-error" class="field-error" role="alert"></p>
+      <button type="submit" class="button primary">로그인</button>
+    </form>
+  </section>
+  <div id="chat" hidden>
+    <section id="empty" aria-labelledby="empty-title" hidden>
+      <h2 id="empty-title">무엇이 궁금하세요?</h2>
+      <p class="help">저장된 공시와 거시 지표를 근거로 답합니다. 예시 질문을 누르거나 아래에 직접 입력하세요.</p>
+      <ul id="examples" class="examples"></ul>
+    </section>
+    <div id="log" aria-busy="false"></div>
+    <form id="composer" class="composer">
+      <label for="question" class="sr-only">질문</label>
+      <textarea id="question" name="question" rows="2" maxlength="2000" placeholder="예: 삼성전자 최근 공시를 요약해줘" aria-describedby="composer-hint" enterkeyhint="send"></textarea>
+      <button type="submit" id="send" class="button primary">보내기</button>
+      <p id="composer-hint" class="help">Enter로 보내고, Shift+Enter로 줄을 바꿉니다.</p>
+    </form>
+  </div>
+</main>
+<div id="announce" class="sr-only" role="status" aria-live="polite"></div>
+<script src="/static/app.js"></script>
+</body>
+</html>

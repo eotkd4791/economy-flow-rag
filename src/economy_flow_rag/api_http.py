@@ -1,4 +1,5 @@
 import contextvars
+import hashlib
 import hmac
 import json
 import logging
@@ -20,6 +21,7 @@ from economy_flow_rag.settings import Settings
 
 request_context: contextvars.ContextVar[str] = contextvars.ContextVar("request_id", default="-")
 logger = logging.getLogger("economy_flow_rag")
+SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
 
 class JsonFormatter(logging.Formatter):
@@ -47,14 +49,53 @@ class AuthenticationError(Exception):
     pass
 
 
+class ForbiddenError(Exception):
+    pass
+
+
+SESSION_COOKIE = "efr_session"
+
+
+def user_for_token(config: Settings, token: str) -> str | None:
+    """Compares against every configured token in constant time."""
+    found: str | None = None
+    for expected, user_id in config.auth_tokens.items():
+        if hmac.compare_digest(token.encode(), expected.encode()):
+            found = user_id
+    return found
+
+
+def session_value(token: str) -> str:
+    """Derives the cookie value so the cookie never carries the Bearer token."""
+    return hmac.new(token.encode(), b"economy-flow-rag session v1", hashlib.sha256).hexdigest()
+
+
+def user_for_session(config: Settings, cookie: str) -> str | None:
+    """Compares against every configured token's derived value in constant time."""
+    found: str | None = None
+    for token, user_id in config.auth_tokens.items():
+        if hmac.compare_digest(cookie.encode(), session_value(token).encode()):
+            found = user_id
+    return found
+
+
+def require_same_origin(request: Request) -> None:
+    """Rejects a request whose Origin header is missing or differs from the request's origin."""
+    if request.headers.get("origin") != f"{request.url.scheme}://{request.url.netloc}":
+        raise ForbiddenError("Cross-origin request rejected")
+
+
 def authentication_dependency(config: Settings) -> Callable[[Request], str]:
     def user(request: Request) -> str:
         authorization = request.headers.get("authorization", "")
         scheme, _, token = authorization.partition(" ")
-        if scheme.lower() == "bearer":
-            for expected, user_id in config.auth_tokens.items():
-                if hmac.compare_digest(token.encode(), expected.encode()):
-                    return user_id
+        if scheme.lower() == "bearer" and (user_id := user_for_token(config, token)):
+            return user_id
+        cookie = request.cookies.get(SESSION_COOKIE)
+        if cookie and (user_id := user_for_session(config, cookie)):
+            if request.method not in SAFE_METHODS:
+                require_same_origin(request)
+            return user_id
         raise AuthenticationError("Authentication required")
 
     return user
@@ -91,6 +132,10 @@ def register_http(app: FastAPI) -> None:
     @app.exception_handler(AuthenticationError)
     async def authentication_error(request: Request, error: AuthenticationError) -> JSONResponse:
         return error_response("UNAUTHORIZED", "Authentication required", 401)
+
+    @app.exception_handler(ForbiddenError)
+    async def forbidden(request: Request, error: ForbiddenError) -> JSONResponse:
+        return error_response("FORBIDDEN", "Cross-origin request rejected", 403)
 
     @app.exception_handler(NotFoundError)
     async def not_found(request: Request, error: NotFoundError) -> JSONResponse:
