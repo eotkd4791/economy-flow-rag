@@ -34,11 +34,15 @@ def is_blocked(host: str) -> bool:
 
 
 class SourcePolicy(BaseModel):
-    """`terms` stays "unverified" until a person has reviewed the site's terms of use."""
+    """`terms` stays "unverified" until a person has reviewed the site's terms of use.
+
+    `robots="ignore"` is a recorded exception (ADR 0004) honoured only by the library gate.
+    """
 
     model_config = ConfigDict(extra="forbid")
     allowed_hosts: list[str] = Field(min_length=1)
     terms: Literal["allowed", "unverified"] = "unverified"
+    robots: Literal["obey", "ignore"] = "obey"
     min_interval: float = Field(default=1.0, ge=1.0)
 
     @field_validator("allowed_hosts")

@@ -82,7 +82,10 @@ class PolicyTransport:
         """Gate a library that sends its own requests: same checks and spacing, no download."""
         try:
             await self._check_target(url, policy)
-            rules = await self._robots_for(url, policy, USER_AGENT)
+            if policy.robots == "ignore":
+                rules = RobotsRules("", USER_AGENT)
+            else:
+                rules = await self._robots_for(url, policy, USER_AGENT)
             if not rules.allowed(url):
                 raise PolicySkip("robots_denied")
         except PolicySkip as skip:
@@ -140,7 +143,7 @@ class PolicyTransport:
             if not robots_url.startswith(f"https://{netloc}/"):
                 break
             response = await self._get(robots_url, policy, user_agent, 0, address)
-        if response.status_code == 404:
+        if 400 <= response.status_code < 500 and response.status_code not in (401, 403):
             rules = RobotsRules("", user_agent)
         elif response.status_code == 200:
             rules = RobotsRules(response.text, user_agent)

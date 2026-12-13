@@ -103,6 +103,24 @@ async def test_robots_follows_same_host_redirects_and_fails_closed_off_host() ->
         )
 
 
+async def test_robots_client_errors_mean_no_rules_but_auth_errors_fail_closed() -> None:
+    respond, _ = site(400)
+    fetched = await transport(respond, Clock()).fetch("https://example.org/a", policy())
+    assert fetched.content == b"ok"
+
+
+async def test_robots_exception_applies_only_to_the_library_gate() -> None:
+    respond, seen = site("User-agent: *\nDisallow: /")
+    exempt = SourcePolicy.model_validate(
+        {"allowed_hosts": ["example.org"], "terms": "allowed", "robots": "ignore"}
+    )
+    client = transport(respond, Clock())
+    await client.authorize("https://example.org/a", exempt)
+    assert seen == []
+    with pytest.raises(PolicySkip, match="robots_denied"):
+        await client.fetch("https://example.org/a", exempt)
+
+
 async def test_unverified_terms_unknown_hosts_and_blocked_domains_send_nothing() -> None:
     respond, seen = site()
     client = transport(respond, Clock())
