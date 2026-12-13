@@ -1,5 +1,7 @@
 # economy-flow-rag
 
+[![check](https://github.com/eotkd4791/economy-flow-rag/actions/workflows/check.yml/badge.svg)](https://github.com/eotkd4791/economy-flow-rag/actions/workflows/check.yml)
+
 한·미 경제 흐름을 묻고 답하는 RAG다. DART·EDGAR 공시, ECOS·FRED 통계, 한국은행·Fed 결정문, 증권사 공개 PDF, 사용자가 넣은 링크를 근거로 답한다. 답변에는 실제 검색 원문에 있는지 검증한 인용이 붙는다. 이슈 전후의 주가·지수 등락은 모델이 아니라 서버가 저장된 시세로 계산해 붙인다. 후속 질문과 사용자가 명시한 설명 선호를 기억한다.
 
 공부용 로컬 프로젝트다. 실행을 준비한 뒤 [60분 코드 학습](docs/learn-60-minutes.md)을 따라가거나, 추상적인 역할부터 보려면 [계약부터 읽는 순서](docs/code-reading.md)를 읽는다.
@@ -150,7 +152,7 @@ This product uses the FRED® API but is not endorsed or certified by the Federal
 
 ```bash
 TEST_DATABASE_URL=postgresql://economy_flow_rag:local-rag-password@127.0.0.1:55432/economy_flow_rag \
-  scripts/check.sh
+  scripts/check.sh  # GitHub Actions(.github/workflows/check.yml)도 PR마다 같은 검사를 돌린다
 uv run economy-flow-rag evaluate --output data/evaluation-results-retrieval.json
 uv run economy-flow-rag evaluate --fixture data/evaluation-economy.json --output data/evaluation-results-economy.json
 uv run economy-flow-rag evaluate --live --maximum 1 --output data/evaluation-results-live-smoke.json  # Gemini 실호출
@@ -189,3 +191,7 @@ uv run economy-flow-rag ingest
 ## 읽을 문서
 
 [60분 학습](docs/learn-60-minutes.md) · [명세·완료 기준](docs/spec.md) · [경제 확장 설계](docs/economy-design.md) · [기본 설계·API 계약](docs/design.md) · [테스트 계획](docs/test-plan.md) · [모델 재사용 결정](docs/adr/0001-local-models-postgres.md) · [다중 출처 결정](docs/adr/0004-multi-source-policy-market-data.md) · [검증 기록](docs/verification.md) · [용어집](GLOSSARY.md)
+
+## 라이선스
+
+코드는 [MIT](LICENSE)다. 수집한 공시·통계·시세는 이 라이선스에 포함되지 않으며, 각 출처의 약관을 따른다(5절 출처 목록 참고). 저장소에는 원본 데이터를 올리지 않는다.
