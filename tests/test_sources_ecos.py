@@ -8,7 +8,7 @@ import pytest
 from economy_flow_rag.collection_policy import PolicySkip
 from economy_flow_rag.policy_transport import Fetched
 from economy_flow_rag.sources import SeriesResult, SourceError, macro_document
-from economy_flow_rag.sources.ecos import EcosSeries, collect_ecos, parse_rows
+from economy_flow_rag.sources.ecos import EcosSeries, collect_ecos, parse_rows, period
 
 FIXTURES = Path(__file__).parent / "fixtures/economy/ecos"
 CATALOG = [
@@ -113,3 +113,11 @@ def test_same_day_release_needs_a_daily_cycle() -> None:
             }
         )
 
+
+def test_shipped_catalog_dates_each_series_by_its_own_rule() -> None:
+    raw = json.loads((Path(__file__).parents[1] / "data/sources.json").read_text())
+    rate, price, exchange = (EcosSeries.model_validate(item) for item in raw["ecos"]["series"])
+    assert isinstance(rate.releases, dict) and isinstance(price.releases, dict)
+    assert all(time == day.strftime("%Y%m%d") for time, day in rate.releases.items())
+    assert all(day >= period(time, "M")[1] for time, day in price.releases.items())
+    assert exchange.releases == "same_day"

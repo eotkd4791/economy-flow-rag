@@ -25,7 +25,7 @@
 | [SEC robots](https://www.sec.gov/robots.txt) | robots 문서와 경로별 Disallow 존재 확인. | data.sec.gov robots는 도구 접근 실패(unverified), www 정책을 다른 host에 복사하지 않는다. |
 | [DART 원문 가이드](https://opendart.fss.or.kr/guide/detail.do?apiGrpCd=DS001&apiId=2019003), [공시 검색 가이드](https://engopendart.fss.or.kr/guide/detail.do?apiGrpCd=DE001&apiId=AE00001) | 공시 API와 호출 제한 오류 020 확인. 구현 대상은 list.json 검색, document.xml 원문 ZIP/XML이다. | 한국어 list 상세 접근 실패, 정확한 무료 quota·endpoint payload는 unverified; 20,000/day 등을 확정값으로 쓰지 않는다. |
 | [DART 약관](https://opendart.fss.or.kr/intro/terms.do) | 공식 약관 위치 확인. | 조항 전체·robots 읽기 실패, 재이용/저장 범위 검토 완료로 간주하지 않는다. |
-| [ECOS Open API](https://ecos.bok.or.kr/api/) | 인증키 신청과 통계 Open API 제공 확인. | StatisticSearch/StatisticTableList/StatisticItemList의 정확한 path template·row limit·quota·이용약관·robots는 unverified. 금리/물가/환율/주택가격 series code는 검토된 catalog fixture에서 설정하고 추측하지 않는다. |
+| [ECOS Open API](https://ecos.bok.or.kr/api/) | 인증키 신청과 통계 Open API 제공 확인. | StatisticSearch/StatisticTableList/StatisticItemList의 정확한 path template·row limit·quota·이용약관·robots는 unverified. 금리/물가/환율/주택가격 series code는 검토된 catalog fixture에서 설정하고 추측하지 않는다. 2026-12-14에 약관·robots·series code를 확인했다(아래 live 활성화 기록). 주택가격은 아직 없다. |
 | [FRED observations](https://fred.stlouisfed.org/docs/api/fred/series_observations.html) | `https://api.stlouisfed.org/fred/series/observations`와 api_key, observation/realtime 기간 제공. 단위·주기는 series metadata, 발표일은 release metadata와 연결한다. | realtime_start를 실제 발표일로 무조건 간주하지 않는다. series별 발표일 연결 검증이 필요하다. |
 | [FRED 오류](https://fred.stlouisfed.org/docs/api/fred/errors.html), [약관](https://fred.stlouisfed.org/docs/api/terms_of_use.html) | 120 requests/min 초과 429 안내, API key 요구·한도 변경 가능·일부 series 제3자 권리·비보증 고지 요구 확인. README/CLI 도움말에 요구 고지를 넣는다. | robots는 fred host 접근 실패, api.stlouisfed.org도 별도 확인 필요. series별 권리는 자동 허용하지 않는다. |
 | [Fed FOMC](https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm), [Disclaimer](https://www.federalreserve.gov/disclaimer.htm) | 공식 성명·의사록 HTML/PDF 링크 확인, 정확성·제3자 권리 무보증 안내 확인. | robots·정확한 수집 rate 상한 unverified. 개별 첨부물 권리 확인 필요. |
@@ -36,7 +36,7 @@
 
 ## live 활성화 기록 (2026-12-13)
 
-약관 원문과 robots를 다시 확인하고 `data/sources.json`의 terms를 `allowed`로 바꾼 출처다. 나머지(ECOS, BOK, 하나증권)는 `unverified`로 남긴다.
+약관 원문과 robots를 다시 확인하고 `data/sources.json`의 terms를 `allowed`로 바꾼 출처다. 나머지(BOK, 하나증권)는 `unverified`로 남긴다. ECOS는 2026-12-14에 확인해 `allowed`로 바꿨다(표 아래).
 
 | 출처 | 근거 |
 | --- | --- |
@@ -44,6 +44,24 @@
 | FRED | API key로 자동 접근 허용, 비보증 고지 필수([terms](https://fred.stlouisfed.org/docs/api/terms_of_use.html)). 설정한 CPIAUCSL·UNRATE·FEDFUNDS는 BLS·연준 자료로 제3자 저작권 표시가 없다. api.stlouisfed.org robots는 전체 허용, Crawl-delay 2초. |
 | Fed | 연준 정보는 public domain, 출처 표기 요청([disclaimer](https://www.federalreserve.gov/disclaimer.htm)). robots 404. |
 | DART | 개인·기업 누구나 이용 가능, 인증키 공유 금지, 이용량 제한 존재([terms](https://opendart.fss.or.kr/intro/terms.do)). 저장·재배포 조항은 없어 원문은 로컬 검색용으로만 쓴다. |
+| ECOS (2026-12-14) | 「한국은행 경제통계 Open API 이용약관」(시행 2020-11-05, [ECOS API](https://ecos.bok.or.kr/api/)의 이용약관 팝업). 제5조 ①은 통계정보의 상업적 이용을 허용한다(상업적 이용을 제한한 통계는 작성기관 승인 필요). 제7조 ②는 "ECOS에서 제공된 정보임"의 표시를 요구한다. 저장·재배포 금지 조항은 없다. [robots.txt](https://ecos.bok.or.kr/robots.txt)는 `User-agent: *`에 빈 `Disallow:`라 `/api/`를 막지 않는다. 호출 한도 수치는 약관에 없고 "허용량 초과 시 인증키 사용 중단" 안내만 있다. 인증키는 양도할 수 없다(제6조 ② 5호). |
+
+### ECOS series (2026-12-14)
+
+`sample` 키와 실제 키로 StatisticSearch를 호출해 code를 확인했고 `data/sources.json`에 넣었다. 출처 표시는 README에 "한국은행 ECOS에서 제공된 정보"로 적는다. 소비자물가지수는 작성기관이 국가데이터처(구 통계청)이고 ECOS가 싣는 것이므로 약관 제5조 ①의 "상업적 이용을 제한하는 통계정보"가 아닌지 상업 이용 전에 다시 확인한다. 지금은 로컬 검색용이다.
+
+| 지표 | STAT_CODE / ITEM_CODE1 | 주기·단위 | 발표일(`releases`) |
+| --- | --- | --- | --- |
+| 한국은행 기준금리 | 722Y001 / 0101000 | D, 연% | 금융통화위원회 통화정책방향 결정회의 16회(2025-01-16 ~ 2026-11-26, [한국은행](https://www.bok.or.kr/portal/singl/crncyPolicyDrcMtg/listYear.do?menuNo=200755&mtgSe=A&pYear=2025))의 회의일. 키는 `YYYYMMDD`이며 회의일과 같다. |
+| 소비자물가지수 총지수 | 901Y009 / 0 | M, 2020=100 | 기준월 2025-01 ~ 2026-11은 국가데이터처 [2025년](https://kostat.go.kr/ansk/file/schedule_2025.pdf)·[2026년](https://kostat.go.kr/ansk/file/schedule_2026.pdf) 보도계획의 공표일. 키는 `YYYYMM`. |
+| 원/달러 매매기준율 | 731Y001 / 0000001 | D, 원 | `"same_day"`: D일 값은 D일에 발표된 것으로 본다. |
+
+- 기준금리는 결정 시리즈다. ECOS 일별 값은 역일 단위(710행)지만 회의일 외 날짜는 `releases`에 없어 저장하지 않는다. 회의일 16일 모두 ECOS 값이 결정 금리와 같다(2025-01-16 3.00, 2025-02-25 2.75, 2025-05-29 2.50, 2026-07-16 2.75, 2026-08-27 3.00, 2026-11-26 3.25 등). 회의 당일 오전에 결정이 발표된다.
+- 매매기준율은 전 영업일(D-1) 오전 9시~오후 3시 30분 은행간 현물환 거래의 거래량 가중평균을 D일 아침에 고시한 값이다(2차 출처 [KB Think](https://kbthink.com/dictionary/view.html?dictId=KED-00001414)와 종가 기사 대조: ECOS 20250321=1459.2는 3/20 거래 평균, 20251218=1478.6). D일 장 시작 때 이미 알려진 값이라 `released_at = D`로 둔다. 1차 출처(서울외국환중개)와 ECOS DB의 실제 반영 시각은 확인하지 못했다.
+- 소비자물가 2025-12월분은 2025-12-31에 공표됐다(같은 달 말일). 2026-12월분은 공표 예정(2026-12-31)이라 `releases`에 없다. 실제 공표일이 계획표와 다른 달이 있는지는 개별 보도자료로 대조하지 않았고, 2025-01·2025-02·2025-12·2026-11만 기사로 대조했다.
+- 값이 바뀌는 경우: 이 코드는 `macro_observations`를 덮어쓰지 않는다. 고유 키는 `(series_id, period_start, period_end, vintage_key, content_sha256)`이고 `vintage_key`는 발표일이다([market_data.py](../../src/economy_flow_rag/market_data.py) `save_observations`, [005_market_data.sql](../../migrations/005_market_data.sql)). 같은 발표일에 값이 달라져 다시 받으면 `content_sha256`이 달라 새 행이 추가되고 옛 행은 남는다. 같은 값이면 `ON CONFLICT DO NOTHING`이다. 반면 `macro_series`의 `title`·`unit`·`frequency`는 `ON CONFLICT DO UPDATE`로 덮어쓴다.
+- 소비자물가 기준연도 개편 위험: KDI 경제정보센터 검색 요약에 따르면 기준연도를 2025=100으로 개편한 결과가 2026-12-18에 공표되고 2025-01 ~ 2026-11 지수가 바뀔 수 있다(1차 출처 미확인). 사실이면 ECOS의 901Y009 값과 `UNIT_NAME`이 바뀐다. 위 동작에 따르면 개편값은 새 행으로 추가되지만 같은 `vintage_key`(원래 발표일) 아래 놓이고 `macro_series.unit`은 새 단위로 덮어써져 옛 `2020=100` 행도 새 단위로 읽힌다. 수집 때 값이 바뀐 것을 알아채는 장치가 없다. 개편 뒤에는 CPI 시리즈를 새 `series_key`로 분리하거나 단위와 `vintage_key`를 구분하는 변경이 필요하며, 지금은 구현하지 않았다.
+- 문서 본문(`documents`)에는 최근 24개 기간의 값이 들어가므로 값이 바뀌면 본문 해시가 달라져 새 문서 버전이 생기고 이전 버전은 보존된다.
 
 시세는 provider를 시장별로 나눈다. 원본 시세는 로컬 DB에만 저장하고 Git·공개 화면에는 싣지 않으며, 공개 화면에는 서버가 계산한 등락률만 보인다.
 
@@ -56,4 +74,4 @@ pykrx와 FinanceDataReader는 쓰지 않는다. KRX 경로는 로그인(`KRX_ID`
 
 ## 남은 확인 사항
 
-구현을 시작하기 위한 질문은 없다. API 키/SEC 연락처, ECOS series catalog와 발표 일정, BOK·증권사 discovery/terms, 시세 upstream 권리와 HTTP 주입 가능 버전은 live 활성화 전에 확인한다. 미확인 API 계약의 fixture는 `synthetic`이라고 표시하며 실서비스 호환 검증으로 보고하지 않는다. 자동 수집을 허용하려고 unknown을 true로 바꾸지 않는다.
+구현을 시작하기 위한 질문은 없다. API 키/SEC 연락처, ECOS 주택가격 series, BOK·증권사 discovery/terms, 시세 upstream 권리와 HTTP 주입 가능 버전은 live 활성화 전에 확인한다. 미확인 API 계약의 fixture는 `synthetic`이라고 표시하며 실서비스 호환 검증으로 보고하지 않는다. 자동 수집을 허용하려고 unknown을 true로 바꾸지 않는다.

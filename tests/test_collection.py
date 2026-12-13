@@ -99,9 +99,16 @@ def collector(
 
 def test_shipped_config_allows_only_reviewed_sources_and_rejects_blocked_domains() -> None:
     config = CollectionConfig.model_validate(SHIPPED)
-    reviewed = [config.dart, config.edgar, config.fred, config.central_banks[0], *config.prices]
+    reviewed = [
+        config.dart,
+        config.edgar,
+        config.ecos,
+        config.fred,
+        config.central_banks[0],
+        *config.prices,
+    ]
     assert all(item.policy.terms == "allowed" for item in reviewed)
-    rest = [config.ecos, *config.central_banks[1:]]
+    rest = config.central_banks[1:]
     assert all(item.policy.terms == "unverified" for item in rest)
     exempt = [item.provider for item in config.prices if item.policy.robots == "ignore"]
     assert exempt == ["yfinance"]
