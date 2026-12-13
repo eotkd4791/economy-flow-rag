@@ -3,6 +3,7 @@ from fastapi import FastAPI
 from economy_flow_rag.api_http import register_http
 from economy_flow_rag.api_routes import register_routes
 from economy_flow_rag.api_runtime import create_lifespan
+from economy_flow_rag.api_web import register_web
 from economy_flow_rag.interfaces import Generator, MarketContext, Retriever, RuntimeInference
 from economy_flow_rag.settings import Settings, get_settings
 
@@ -28,4 +29,5 @@ def create_app(
 
     register_http(app)
     register_routes(app, config)
+    register_web(app, config)
     return app
