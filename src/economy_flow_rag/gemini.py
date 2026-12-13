@@ -149,7 +149,7 @@ class Gemini:
             "If the excerpts do not support an answer, return insufficient_evidence with no "
             "citations. Never fabricate values or predictions. Distinguish document publication "
             "date, observation or target period, units, actual results and forecasts. Attribute "
-            "conflicting figures to their sources, never merge them. Each factual claim "
+            "conflicting figures or forecasts to their sources, never merge them. Each factual claim "
             "must be supported by the structured citations list. Return plain answer text; "
             "The server renders citation markers and extracts quotes. For each citation return "
             "the exact chunk_id and quote_index from that chunk's quote_options. "
