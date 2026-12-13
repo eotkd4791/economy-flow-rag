@@ -23,8 +23,9 @@ class Settings(BaseSettings):
     dart_api_key: SecretStr = SecretStr("")
     ecos_api_key: SecretStr = SecretStr("")
     fred_api_key: SecretStr = SecretStr("")
+    data_go_kr_api_key: SecretStr = SecretStr("")
     sec_user_agent: str = ""
-    market_provider_krx: Literal["pykrx", "fdr"] = "pykrx"
+    market_provider_krx: Literal["datagokr", "pykrx", "fdr"] = "datagokr"
     market_provider_us: Literal["yfinance"] = "yfinance"
 
     @field_validator("auth_tokens")

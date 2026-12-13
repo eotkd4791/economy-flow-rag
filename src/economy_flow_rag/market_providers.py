@@ -1,22 +1,35 @@
 """Daily price libraries: downloading is injectable, normalisation is pure."""
 
 import importlib
-from collections.abc import Callable
+import json
+from collections.abc import Awaitable, Callable
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any, NamedTuple
+from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
+import pandas
+
 from economy_flow_rag.market_data import Bar
+from economy_flow_rag.policy_transport import Fetched
 
 Download = Callable[[str, date, date], Any]
 KRX_URL = "https://data.krx.co.kr/"
+DATA_GO_KR = "https://apis.data.go.kr/1160100/"
+DATA_GO_KR_ENDPOINTS = {
+    "stock": DATA_GO_KR + "GetStockSecuritiesInfoService_V2/getStockPriceInfo_V2",
+    "index": DATA_GO_KR + "GetMarketIndexInfoService_V2/getStockMarketIndex_V2",
+}
+DATA_GO_KR_PAGE = 1000
+SOURCE_URLS = {"yfinance": "https://finance.yahoo.com/", "datagokr": "https://www.data.go.kr/"}
 COLUMNS = {
+    "datagokr": ("mkp", "hipr", "lopr", "clpr", "trqu"),
     "pykrx": ("시가", "고가", "저가", "종가", "거래량"),
     "fdr": ("Open", "High", "Low", "Close", "Volume"),
     "yfinance": ("Open", "High", "Low", "Close", "Volume"),
 }
-CHANGE_COLUMNS = {"pykrx": ("등락률", 100), "fdr": ("Change", 1)}
+CHANGE_COLUMNS = {"pykrx": ("등락률", 100), "fdr": ("Change", 1), "datagokr": ("fltRt", 100)}
 TIMEZONES = {"KRX": "Asia/Seoul", "US": "America/New_York"}
 PRICE_LIMIT = 0.305
 PRICE_STEP = Decimal("0.0001")
@@ -52,6 +65,7 @@ def provider_symbol(provider: str, instrument_key: str) -> str:
     market, symbol = instrument_key.split(":", 1)
     if market == "INDEX":
         indexes = {("pykrx", "KOSPI"): "1001", ("fdr", "KOSPI"): "KS11"}
+        indexes[("datagokr", "KOSPI")] = "코스피"
         indexes[("yfinance", "SP500")] = "^GSPC"
         return indexes[(provider, symbol)]
     if provider == "yfinance":
@@ -114,7 +128,7 @@ def normalize_prices(
                 close=c,
                 volume=None if traded is None else (traded / factor).quantize(Decimal(1)),
                 currency="USD" if market == "US" else "KRW",
-                source_url="https://finance.yahoo.com/" if market == "US" else KRX_URL,
+                source_url=SOURCE_URLS.get(provider, KRX_URL),
                 corporate_action=not is_index and _corporate_action(row, provider, previous, c),
             )
         )
@@ -157,8 +171,54 @@ def fetch_prices(
         today = today or datetime.now(ZoneInfo(TIMEZONES["US"])).date()
         through = max(end, today)
     frame = loader(provider_symbol(provider, instrument_key), start - WARMUP, through)
-    prices = normalize_prices(frame, provider, instrument_key, today)
+    return _window(normalize_prices(frame, provider, instrument_key, today), start, end)
+
+
+def _window(prices: Prices, start: date, end: date) -> Prices:
     return Prices(
         [bar for bar in prices.bars if start <= bar.session_date <= end],
         [session for session in prices.missing if start <= session <= end],
     )
+
+
+async def fetch_data_go_kr(
+    fetch: Callable[[str], Awaitable[Fetched]],
+    key: str,
+    instrument_key: str,
+    start: date,
+    end: date,
+    today: date | None = None,
+) -> Prices:
+    """FSC daily prices from data.go.kr: unadjusted KRX stock bars or the KOSPI index."""
+    symbol = provider_symbol("datagokr", instrument_key)
+    is_index = instrument_key.startswith("INDEX:")
+    kind, field, match = (
+        ("index", "idxNm", "idxNm") if is_index else ("stock", "likeSrtnCd", "srtnCd")
+    )
+    rows: list[dict[str, Any]] = []
+    page, total = 1, 1
+    while len(rows) < total:
+        query = {
+            "serviceKey": key,
+            "resultType": "json",
+            "numOfRows": DATA_GO_KR_PAGE,
+            "pageNo": page,
+            "beginBasDt": f"{start - WARMUP:%Y%m%d}",
+            "endBasDt": f"{end:%Y%m%d}",
+            field: symbol,
+        }
+        body = json.loads((await fetch(f"{DATA_GO_KR_ENDPOINTS[kind]}?{urlencode(query)}")).content)
+        header, result = body["response"]["header"], body["response"]["body"]
+        if header["resultCode"] != "00":
+            raise ValueError(f"data.go.kr returned {header['resultCode']}")
+        items = (result.get("items") or {}).get("item") or []
+        items = [items] if isinstance(items, dict) else items
+        if not items:
+            break
+        rows += items
+        total, page = int(result["totalCount"]), page + 1
+    picked = [row for row in rows if row.get(match) == symbol]
+    frame = pandas.DataFrame(picked, columns=pandas.Index(["basDt", *COLUMNS["datagokr"], "fltRt"]))
+    frame.index = pandas.to_datetime(frame.pop("basDt"), format="%Y%m%d")
+    frame = frame.apply(pandas.to_numeric, errors="coerce").sort_index()
+    return _window(normalize_prices(frame, "datagokr", instrument_key, today), start, end)

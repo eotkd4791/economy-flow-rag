@@ -19,7 +19,7 @@ from economy_flow_rag.documents import DocumentInput, Instrument, normalize_url
 from economy_flow_rag.interfaces import DocumentEmbedder
 from economy_flow_rag.issues import disclosure_key, link_issue
 from economy_flow_rag.market_data import BENCHMARKS, save_bars, save_calendar, save_observations
-from economy_flow_rag.market_providers import Download, fetch_prices
+from economy_flow_rag.market_providers import Download, fetch_data_go_kr, fetch_prices
 from economy_flow_rag.policy_transport import USER_AGENT, PolicyTransport
 from economy_flow_rag.settings import Settings
 from economy_flow_rag.sources import Fetch, SeriesResult, macro_document
@@ -75,7 +75,7 @@ class BrokerConfig(Strict):
 
 
 class PriceConfig(Strict):
-    provider: Literal["pykrx", "fdr", "yfinance"]
+    provider: Literal["datagokr", "pykrx", "fdr", "yfinance"]
     policy: SourcePolicy
     upstream_url: str
     instruments: list[str]
@@ -285,10 +285,15 @@ class Collector:
             market = "US" if config.provider == "yfinance" else "KRX"
             keys = [BENCHMARKS[market], *config.instruments[: self.maximum]]
             for key in keys:
-                await self.transport.authorize(config.upstream_url, config.policy)
-                prices = await asyncio.to_thread(
-                    fetch_prices, config.provider, key, since, until, self.download
-                )
+                if config.provider == "datagokr":
+                    secret = self._key(self.settings.data_go_kr_api_key.get_secret_value())
+                    fetch = self._fetch(config.policy, secret)
+                    prices = await fetch_data_go_kr(fetch, secret, key, since, until)
+                else:
+                    await self.transport.authorize(config.upstream_url, config.policy)
+                    prices = await asyncio.to_thread(
+                        fetch_prices, config.provider, key, since, until, self.download
+                    )
                 created = await save_bars(self.dsn, prices.bars)
                 outcome.created += created
                 outcome.unchanged += len(prices.bars) - created

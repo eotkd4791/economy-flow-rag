@@ -1,3 +1,4 @@
+import json
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -97,3 +98,51 @@ def test_prices_before_a_later_split_are_stored_unadjusted() -> None:
     )
     assert [(item.close, item.high) for item in prices.bars] == [(204, 205), (207, 208)]
     assert not any(item.corporate_action for item in prices.bars)
+
+
+async def test_data_go_kr_pages_filters_the_exact_code_and_keeps_unadjusted_bars() -> None:
+    from urllib.parse import parse_qs, urlsplit
+
+    from economy_flow_rag.market_providers import fetch_data_go_kr
+    from economy_flow_rag.policy_transport import Fetched
+
+    def row(day: str, code: str, close: str, change: str) -> dict[str, str]:
+        prices = {"mkp": close, "hipr": close, "lopr": close, "clpr": close}
+        return {"basDt": day, "srtnCd": code, "trqu": "10", "fltRt": change, **prices}
+
+    pages = {
+        "1": [row("20260106", "005930", "100", "0"), row("20260106", "0059301", "9", "0")],
+        "2": [row("20260105", "005930", "100", "0"), row("20260107", "005930", "50", "0")],
+    }
+    queries: list[dict[str, list[str]]] = []
+
+    async def fetch(url: str) -> Fetched:
+        query = parse_qs(urlsplit(url).query)
+        queries.append(query)
+        items = pages[query["pageNo"][0]]
+        total = sum(len(page) for page in pages.values())
+        body = {
+            "header": {"resultCode": "00"},
+            "body": {"totalCount": total, "items": {"item": items}},
+        }
+        return Fetched(url, json.dumps({"response": body}).encode(), "application/json")
+
+    prices = await fetch_data_go_kr(
+        fetch, "KEY", "KRX:005930", date(2026, 1, 5), date(2026, 1, 7), TODAY
+    )
+    assert [query["likeSrtnCd"] for query in queries] == [["005930"], ["005930"]]
+    assert [(bar.session_date.day, bar.close) for bar in prices.bars] == [
+        (5, Decimal(100)),
+        (6, Decimal(100)),
+        (7, Decimal(50)),
+    ]
+    assert [bar.corporate_action for bar in prices.bars] == [False, False, True]
+    assert all("KEY" not in bar.source_url for bar in prices.bars)
+
+    queries.clear()
+    pages.clear()
+    pages["1"] = [{**row("20260105", "", "2500", "0"), "idxNm": "코스피"}]
+    index = await fetch_data_go_kr(
+        fetch, "KEY", "INDEX:KOSPI", date(2026, 1, 5), date(2026, 1, 5), TODAY
+    )
+    assert queries[0]["idxNm"] == ["코스피"] and len(index.bars) == 1
