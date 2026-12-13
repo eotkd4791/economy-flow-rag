@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>질문 하나가 답이 되기까지</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&family=Noto+Sans+KR:wght@400;500;600&family=Noto+Serif+KR:wght@400&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Geist', 'Noto Sans KR', sans-serif; background: #f5f5f5; color: #2d3142; padding: 3rem 2rem; }
+    .frame { max-width: 1200px; margin: 0 auto; }
+    .eyebrow { font-family: 'Geist Mono', monospace; font-size: 0.66rem; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: #4f5d75; margin-bottom: 0.5rem; }
+    h1 { font-family: 'Instrument Serif', 'Noto Serif KR', serif; font-size: 2rem; font-weight: 400; line-height: 1.15; margin-bottom: 1.5rem; }
+    svg { width: 100%; min-width: 900px; display: block; }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Flowchart · economy-flow-rag</p>
+    <h1>질문 하나가 답이 되기까지</h1>
+    <svg viewBox="0 0 960 544" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="ask-title ask-desc">
+    <title id="ask-title">질문 하나가 답이 되기까지</title>
+    <desc id="ask-desc">질문은 대화 이력이 있을 때만 Gemini가 독립 검색 질의로 바꾼다. Kiwi 키워드 검색과 pgvector 벡터 검색을 RRF로 합친 상위 20개를 로컬 Qwen3 리랭커가 5개로 줄인다. Gemini가 chunk_id와 quote_index로 인용을 고른 초안을 쓰고, 서버가 인용이 원문에 있는지 검증한다. 실패하면 한 번 다시 생성하고 또 실패하면 근거 부족으로 기권한다. 통과하면 저장된 시세로 계산한 1·5·20거래일 등락을 붙여 답한다.</desc>
+    <defs>
+  <marker id="ask-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
+  <marker id="ask-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#eb6c36"/></marker>
+  <marker id="ask-arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/></marker>
+</defs>
+    <rect width="100%" height="100%" fill="#f5f5f5"/>
+    <text x="40" y="64" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.12em">STATE · LangGraph checkpoint in PostgreSQL · last 6 turns + user preferences</text>
+    <path d="M 168,128 H 216" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#ask-arrow)"/>
+    <path d="M 360,128 H 408" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#ask-arrow)"/>
+    <rect x="366" y="108" width="36" height="12" rx="2" fill="#f5f5f5"/>
+    <text x="384" y="117" fill="#7a8399" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">QUERY</text>
+    <path d="M 568,128 H 616" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#ask-arrow)"/>
+    <rect x="572" y="108" width="40" height="12" rx="2" fill="#f5f5f5"/>
+    <text x="592" y="117" fill="#7a8399" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">TOP 20</text>
+    <path d="M 688,160 V 188 Q 688,196 680,196 H 168 Q 160,196 160,204 V 264" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#ask-arrow)"/>
+    <rect x="488" y="176" width="64" height="12" rx="2" fill="#f5f5f5"/>
+    <text x="520" y="185" fill="#7a8399" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">EVIDENCE ≤5</text>
+    <path d="M 344,248 V 236 Q 344,228 336,228 H 200 Q 192,228 192,236 V 264" fill="none" stroke="#4f5d75" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#ask-arrow)"/>
+    <rect x="240" y="208" width="56" height="12" rx="2" fill="#f5f5f5"/>
+    <text x="268" y="217" fill="#7a8399" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">REPAIR ×1</text>
+    <path d="M 248,296 H 296" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#ask-arrow)"/>
+    <rect x="254" y="276" width="36" height="12" rx="2" fill="#f5f5f5"/>
+    <text x="272" y="285" fill="#7a8399" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">DRAFT</text>
+    <path d="M 392,296 H 440" fill="none" stroke="#eb6c36" stroke-width="1.4" marker-end="url(#ask-arrow-accent)"/>
+    <rect x="402" y="276" width="28" height="12" rx="2" fill="#f5f5f5"/>
+    <text x="416" y="285" fill="#eb6c36" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">PASS</text>
+    <path d="M 584,296 H 632" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#ask-arrow)"/>
+    <path d="M 344,344 V 392" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#ask-arrow)"/>
+    <rect x="352" y="360" width="44" height="12" rx="2" fill="#f5f5f5"/>
+    <text x="374" y="369" fill="#7a8399" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">FAIL ×2</text>
+    <rect x="40" y="96" width="128" height="64" rx="20" fill="#f5f5f5"/>
+    <rect x="40" y="96" width="128" height="64" rx="20" fill="rgba(79,93,117,0.10)" stroke="#7a8399" stroke-width="1"/>
+    <text x="104" y="124" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif" text-anchor="middle">질문</text>
+    <text x="104" y="140" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">+ thread history</text>
+    <rect x="216" y="96" width="144" height="64" rx="6" fill="#f5f5f5"/>
+    <rect x="216" y="96" width="144" height="64" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+    <rect x="224" y="104" width="24" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+    <text x="236" y="113" fill="#2d3142" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">LLM</text>
+    <text x="288" y="132" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif" text-anchor="middle">질의 해석</text>
+    <text x="288" y="148" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">Gemini rewrite</text>
+    <rect x="408" y="96" width="160" height="64" rx="6" fill="#f5f5f5"/>
+    <rect x="408" y="96" width="160" height="64" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+    <rect x="416" y="104" width="20" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+    <text x="426" y="113" fill="#2d3142" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">PG</text>
+    <text x="488" y="132" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif" text-anchor="middle">하이브리드 검색</text>
+    <text x="488" y="148" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">Kiwi+pgvector · RRF</text>
+    <rect x="616" y="96" width="144" height="64" rx="6" fill="#f5f5f5"/>
+    <rect x="616" y="96" width="144" height="64" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+    <rect x="624" y="104" width="32" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+    <text x="640" y="113" fill="#2d3142" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">LOCAL</text>
+    <text x="688" y="132" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif" text-anchor="middle">리랭킹</text>
+    <text x="688" y="148" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">Qwen3 · top 5</text>
+    <rect x="104" y="264" width="144" height="64" rx="6" fill="#f5f5f5"/>
+    <rect x="104" y="264" width="144" height="64" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+    <rect x="112" y="272" width="24" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+    <text x="124" y="281" fill="#2d3142" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">LLM</text>
+    <text x="176" y="300" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif" text-anchor="middle">답변 생성</text>
+    <text x="176" y="316" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">Gemini · quote_index</text>
+    <polygon points="344,248 392,296 344,344 296,296" fill="#f5f5f5"/>
+    <polygon points="344,248 392,296 344,344 296,296" fill="rgba(235,108,54,0.08)" stroke="#eb6c36" stroke-width="1"/>
+    <text x="344" y="300" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif" text-anchor="middle">인용 검증</text>
+    <rect x="440" y="264" width="144" height="64" rx="6" fill="#f5f5f5"/>
+    <rect x="440" y="264" width="144" height="64" rx="6" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
+    <rect x="448" y="272" width="20" height="12" rx="2" fill="transparent" stroke="rgba(79,93,117,0.50)" stroke-width="0.8"/>
+    <text x="458" y="281" fill="#4f5d75" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">PG</text>
+    <text x="512" y="300" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif" text-anchor="middle">시세 등락</text>
+    <text x="512" y="316" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">stored bars · 1/5/20</text>
+    <rect x="632" y="264" width="144" height="64" rx="20" fill="#f5f5f5"/>
+    <rect x="632" y="264" width="144" height="64" rx="20" fill="rgba(79,93,117,0.10)" stroke="#7a8399" stroke-width="1"/>
+    <text x="704" y="292" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif" text-anchor="middle">답변</text>
+    <text x="704" y="308" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">citations · moves</text>
+    <rect x="264" y="392" width="160" height="64" rx="20" fill="#f5f5f5"/>
+    <rect x="264" y="392" width="160" height="64" rx="20" fill="rgba(79,93,117,0.10)" stroke="#7a8399" stroke-width="1"/>
+    <text x="344" y="420" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif" text-anchor="middle">근거 부족 기권</text>
+    <text x="344" y="436" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">insufficient_evidence</text>
+    <line x1="40" y1="480" x2="920" y2="480" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+    <text x="40" y="496" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.18em">LEGEND</text>
+    <rect x="40" y="512" width="16" height="10" rx="5" fill="rgba(79,93,117,0.10)" stroke="#7a8399" stroke-width="1"/>
+    <text x="64" y="520" fill="#4f5d75" font-size="8.5" font-family="'Geist', sans-serif">Start / end</text>
+    <rect x="153" y="512" width="16" height="10" rx="2" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+    <text x="177" y="520" fill="#4f5d75" font-size="8.5" font-family="'Geist', sans-serif">Step</text>
+    <rect x="229" y="512" width="16" height="10" rx="2" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
+    <text x="253" y="520" fill="#4f5d75" font-size="8.5" font-family="'Geist', sans-serif">Reads stored data</text>
+    <polygon points="381,510 389,517 381,524 373,517" fill="rgba(235,108,54,0.08)" stroke="#eb6c36" stroke-width="1"/>
+    <text x="397" y="520" fill="#4f5d75" font-size="8.5" font-family="'Geist', sans-serif">Decision (focal)</text>
+    <path d="M 512,517 H 540" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#ask-arrow)"/>
+    <text x="548" y="520" fill="#4f5d75" font-size="8.5" font-family="'Geist', sans-serif">Flow</text>
+    <path d="M 600,517 H 628" fill="none" stroke="#4f5d75" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#ask-arrow)"/>
+    <text x="636" y="520" fill="#4f5d75" font-size="8.5" font-family="'Geist', sans-serif">Retry once</text>
+    </svg>
+  </div>
+</body>
+</html>
