@@ -58,14 +58,13 @@ class Models(FakeModels):
         return None
 
 
-def test_existing_cases_are_kept_and_every_source_type_has_two_new_ones() -> None:
-    original = json.loads((ROOT / "data/evaluation.json").read_text())
-    assert CASES[: len(original)] == original and len(CASES) - len(original) >= 14
+def test_every_source_type_has_two_cases() -> None:
+    assert len(CASES) >= 14
     types = {item["source_url"]: item["source_type"] for item in CORPUS}
-    covered = [types[case["expected"][0]["source_url"]] for case in CASES[19:] if case["expected"]]
+    covered = [types[case["expected"][0]["source_url"]] for case in CASES if case["expected"]]
     assert all(covered.count(kind) >= 2 for kind in set(types.values()))
-    assert len(set(types.values())) == 7
-    scenarios = [case["scenario"] for case in CASES[19:]]
+    assert len(set(types.values())) == 6
+    scenarios = [case["scenario"] for case in CASES]
     assert scenarios.count("cross_language_en_ko") >= 2
     assert scenarios.count("cross_language_ko_en") >= 2
 
@@ -77,7 +76,7 @@ async def test_expected_sources_exist_and_filters_keep_them(
     for item in corpus_documents():
         await publish_document(empty_schema, Models(), item)
     fixture = tmp_path / "cases.json"
-    positive = [case for case in CASES[19:] if case.get("source_types") or case.get("instrument")]
+    positive = [case for case in CASES if case.get("source_types") or case.get("instrument")]
     fixture.write_text(json.dumps(positive))
 
     class Everything(Models):

@@ -11,9 +11,7 @@ import psycopg
 from psycopg.rows import DictRow, dict_row
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-SourceType = Literal[
-    "dart", "edgar", "ecos", "fred", "central_bank", "brokerage_pdf", "manual_html"
-]
+SourceType = Literal["dart", "edgar", "ecos", "fred", "central_bank", "manual_html"]
 SECRET_PARAMETERS = {"crtfc_key", "api_key", "apikey", "token", "key"}
 
 

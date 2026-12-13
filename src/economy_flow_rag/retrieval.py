@@ -16,10 +16,6 @@ from economy_flow_rag.interfaces import DocumentEmbedder, EmbeddingIdentity, Sea
 class Inference(DocumentEmbedder, SearchInference, Protocol): ...
 
 
-def processing_version(inference: EmbeddingIdentity) -> str:
-    return f"pdf-page-table-800-overlap100-kiwi-v1:{inference.fingerprint}"
-
-
 def document_processing_version(inference: EmbeddingIdentity) -> str:
     return f"doc-section-800-overlap100-kiwi-v1:{inference.fingerprint}"
 
@@ -83,34 +79,8 @@ async def retrieve(
         if instrument and instrument != f"KRX:{company_code}":
             raise ValueError("company_code and instrument disagree")
         instrument = f"KRX:{company_code}"
-    market, _, symbol = (instrument or "").partition(":")
-    include_reports = (not source_types or "brokerage_pdf" in source_types) and market != "US"
-    legacy_code = symbol if market == "KRX" else None
     embedding = vector_literal(await inference.embed_query(query))
     terms = await asyncio.to_thread(tokenize, query)
-    filters = """
-        r.status = 'ready' AND r.processing_version = %s
-        AND (%s::text IS NULL OR r.company_code = %s)
-        AND (%s::date IS NULL OR r.published_at >= %s)
-        AND (%s::date IS NULL OR r.published_at <= %s)
-        AND NOT EXISTS (SELECT 1 FROM legacy_document_links l
-            JOIN document_indexes x ON x.version_id = l.version_id
-            WHERE l.report_id = r.id AND x.processing_version = %s)
-    """
-    parameters = (
-        processing_version(inference),
-        legacy_code,
-        legacy_code,
-        published_from,
-        published_from,
-        published_to,
-        published_to,
-        document_processing_version(inference),
-    )
-    columns = """
-        c.id::text AS chunk_id, r.id::text AS report_id, r.title, r.company_code,
-        r.publisher, r.published_at, c.page, r.source_url, c.content
-    """
     latest = """
         WITH latest AS (
             SELECT DISTINCT ON (v.document_id) v.id AS version_id, x.id AS index_id
@@ -156,27 +126,7 @@ async def retrieve(
         dsn, row_factory=dict_row
     ) as connection:
         await connection.execute("SET LOCAL statement_timeout = '10s'")
-        vector_rows: list[DictRow] = []
-        keyword_rows: list[DictRow] = []
-        if include_reports:
-            vector_rows = await (
-                await connection.execute(
-                    f"""SELECT {columns}, c.embedding <=> %s::vector AS distance
-                    FROM report_chunks c JOIN reports r ON r.id = c.report_id
-                    WHERE {filters} ORDER BY distance, c.id LIMIT 40""",
-                    (embedding, *parameters),
-                )
-            ).fetchall()
-            keyword_rows = await (
-                await connection.execute(
-                    f"""SELECT {columns} FROM report_chunks c JOIN reports r ON r.id = c.report_id
-                    WHERE {filters} AND c.search_vector @@ plainto_tsquery('simple', %s)
-                    ORDER BY ts_rank_cd(c.search_vector, plainto_tsquery('simple', %s)) DESC,
-                    c.id LIMIT 40""",
-                    (*parameters, terms, terms),
-                )
-            ).fetchall()
-        vector_rows += await (
+        vector_rows = await (
             await connection.execute(
                 f"""{latest} SELECT {document_columns}, c.embedding <=> %s::vector AS distance
                 FROM {document_source} WHERE {document_filters}
@@ -200,15 +150,13 @@ async def retrieve(
                 ),
             )
         ).fetchall()
-    vector_rows = sorted(vector_rows, key=lambda row: (row["distance"], row["chunk_id"]))[:40]
     candidates = {
         row["chunk_id"]: Evidence.model_validate(row)
-        for row in [*vector_rows, *keyword_rows, *document_keyword_rows]
+        for row in [*vector_rows, *document_keyword_rows]
     }
     fused = reciprocal_rank_fusion(
         [
             [row["chunk_id"] for row in vector_rows],
-            [row["chunk_id"] for row in keyword_rows],
             [row["chunk_id"] for row in document_keyword_rows],
         ]
     )[:20]

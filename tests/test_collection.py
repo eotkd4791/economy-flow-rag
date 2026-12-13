@@ -1,4 +1,5 @@
 import json
+from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -72,19 +73,23 @@ def download(symbol: str, start: date, end: date) -> object:
     return pandas.read_csv(FIXTURES / "market_us/yfinance.csv", index_col="date", parse_dates=True)
 
 
-def collector(dsn: str, today: date = date(2026, 1, 31), **keys: str) -> Collector:
+def collector(
+    dsn: str,
+    today: date = date(2026, 1, 31),
+    handler: Callable[[httpx.Request], httpx.Response] = respond,
+    **keys: str,
+) -> Collector:
     async def no_sleep(seconds: float) -> None:
         return None
 
     transport = PolicyTransport(
-        httpx.AsyncClient(transport=httpx.MockTransport(respond)), sleep=no_sleep
+        httpx.AsyncClient(transport=httpx.MockTransport(handler)), sleep=no_sleep
     )
     config = reviewed_config()
     config.prices = [item for item in config.prices if item.provider == "yfinance"]
     return Collector(
         settings(dsn, **keys),
         config,
-        ROOT / "data",
         FakeModels(),
         transport,
         download=download,
@@ -96,7 +101,7 @@ def test_shipped_config_allows_only_reviewed_sources_and_rejects_blocked_domains
     config = CollectionConfig.model_validate(SHIPPED)
     reviewed = [config.dart, config.edgar, config.fred, config.central_banks[0], *config.prices]
     assert all(item.policy.terms == "allowed" for item in reviewed)
-    rest = [config.ecos, *config.central_banks[1:], *config.brokers]
+    rest = [config.ecos, *config.central_banks[1:]]
     assert all(item.policy.terms == "unverified" for item in rest)
     exempt = [item.provider for item in config.prices if item.policy.robots == "ignore"]
     assert exempt == ["yfinance"]
@@ -110,7 +115,6 @@ async def test_one_failure_does_not_stop_other_sources(empty_schema: str) -> Non
     await migrate(empty_schema)
     run = collector(empty_schema, fred_api_key="k", sec_user_agent="study me@example.org")
     run.config.central_banks = run.config.central_banks[:1]
-    run.config.brokers = []
     outcomes = {item.source_id: item for item in await run.run()}
     assert (outcomes["dart"].status, outcomes["dart"].reason) == ("skip", "missing_key")
     assert outcomes["ecos"].reason == "missing_key"
@@ -194,9 +198,16 @@ async def test_rejected_documents_are_counted_but_do_not_hold_the_cursor(
     empty_schema: str,
 ) -> None:
     await migrate(empty_schema)
-    (outcome,) = await collector(empty_schema).run(only="hana")
-    assert (outcome.status, outcome.reason, outcome.failed) == ("failed", "rejected_documents", 3)
-    assert await cursors(empty_schema) == [("hana", date(2026, 1, 31))]
+
+    def blank_filing(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith(".htm"):
+            return httpx.Response(200, content=b"<html></html>")
+        return respond(request)
+
+    run = collector(empty_schema, handler=blank_filing, sec_user_agent="study me@example.org")
+    (outcome,) = await run.run(only="edgar")
+    assert (outcome.status, outcome.reason, outcome.failed) == ("failed", "rejected_documents", 1)
+    assert await cursors(empty_schema) == [("edgar", date(2026, 1, 31))]
 
 
 def test_a_bad_issue_url_is_rejected_when_the_config_loads() -> None:

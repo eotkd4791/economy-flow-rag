@@ -21,7 +21,7 @@ class MessageInput(BaseModel):
     company_code: str | None = Field(default=None, pattern=r"^\d{6}$")
     published_from: date | None = None
     published_to: date | None = None
-    source_types: list[SourceType] | None = Field(default=None, min_length=1, max_length=7)
+    source_types: list[SourceType] | None = Field(default=None, min_length=1, max_length=6)
     instrument: str | None = Field(default=None, pattern=r"^(KRX:\d{6}|US:[A-Z0-9.-]{1,10})$")
     issue_id: UUID | None = None
 

@@ -70,10 +70,10 @@ async def fixed_retriever(query: str, message: MessageInput) -> list[Evidence]:
             report_id="report-one",
             title="실적 분석",
             company_code="005930",
-            publisher="하나증권",
+            publisher="예시기관",
             published_at=date(2026, 1, 30),
             page=1,
-            source_url="https://www.hanaw.com/sample.pdf",
+            source_url="https://example.org/sample.pdf",
             content="2026년 영업이익 168조원으로 전망한다.",
         )
     ]

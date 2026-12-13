@@ -20,7 +20,6 @@ from economy_flow_rag.database import Database, migrate
 from economy_flow_rag.document_ingestion import publish_document
 from economy_flow_rag.evaluation import evaluate
 from economy_flow_rag.inference import LocalInference
-from economy_flow_rag.ingestion import ingest_manifest
 from economy_flow_rag.models import MessageInput
 from economy_flow_rag.policy_transport import PolicyTransport
 from economy_flow_rag.schedule import host_timezone, launch_agent
@@ -45,21 +44,6 @@ def init() -> None:
         async with AsyncPostgresSaver.from_conn_string(settings.database_url) as saver:
             await saver.setup()
         display({"status": "initialized"})
-
-    asyncio.run(run())
-
-
-@app.command()
-def ingest(manifest: Path = Path("data/reports.json"), pdf_dir: Path = Path("data/pdfs")) -> None:
-    """Download reviewed reports and atomically publish their local embeddings."""
-
-    async def run() -> None:
-        settings = Settings()
-        inference = LocalInference(settings)
-        try:
-            display(await ingest_manifest(settings.database_url, inference, manifest, pdf_dir))
-        finally:
-            await inference.aclose()
 
     asyncio.run(run())
 
@@ -119,7 +103,7 @@ def ask(
 @app.command("evaluate")
 def evaluate_command(
     live: bool = False,
-    fixture: Path = Path("data/evaluation.json"),
+    fixture: Path = Path("data/evaluation-economy.json"),
     output: Path = Path("data/evaluation-results.json"),
     maximum: Annotated[int | None, typer.Option("--maximum", min=1)] = None,
 ) -> None:
@@ -175,7 +159,6 @@ def collect(
                 collector = Collector(
                     settings,
                     parsed,
-                    config.parent,
                     inference,
                     PolicyTransport(client),
                     maximum=maximum,

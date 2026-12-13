@@ -8,7 +8,6 @@ __pycache__/
 .ruff_cache/
 dist/
 *.egg-info/
-data/pdfs/
 data/evaluation-results*.json
 .run/
 .runtime/

@@ -118,32 +118,6 @@
     "instruments": []
   },
   {
-    "source_url": "https://www.hanaw.com/synthetic/outlook.pdf",
-    "source_type": "brokerage_pdf",
-    "provider": "hana",
-    "language": "ko",
-    "title": "반도체 전망",
-    "publisher": "하나증권",
-    "published_at": "2026-02-02",
-    "text": "메모리 가격 상승으로 2026년 영업이익 전망치를 상향한다. 목표주가는 전망이며 실제 주가가 아니다.",
-    "instruments": [
-      "KRX:000660"
-    ]
-  },
-  {
-    "source_url": "https://research.example.org/us-semis.pdf",
-    "source_type": "brokerage_pdf",
-    "provider": "synthetic",
-    "language": "ko",
-    "title": "미국 반도체 점검",
-    "publisher": "가상증권",
-    "published_at": "2026-03-02",
-    "text": "엔비디아 데이터센터 투자 확대가 국내 HBM 공급사에 우호적이라고 판단한다.",
-    "instruments": [
-      "US:NVDA"
-    ]
-  },
-  {
     "source_url": "https://blog.example.org/fx",
     "source_type": "manual_html",
     "provider": "manual",

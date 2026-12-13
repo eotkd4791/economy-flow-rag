@@ -138,7 +138,7 @@ async def evaluate(
                     {
                         "generation": response,
                         "status_matches": response["status"] == case["expected_status"],
-                        "semantic_review": "required: compare answer_facts with original PDF",
+                        "semantic_review": "required: compare answer_facts with the source",
                     }
                 )
                 if injected:
