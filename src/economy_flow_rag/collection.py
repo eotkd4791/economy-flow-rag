@@ -17,7 +17,13 @@ from economy_flow_rag.document_ingestion import publish_document
 from economy_flow_rag.documents import DocumentInput, Instrument, normalize_url
 from economy_flow_rag.interfaces import DocumentEmbedder
 from economy_flow_rag.issues import disclosure_key, link_issue
-from economy_flow_rag.market_data import BENCHMARKS, save_bars, save_calendar, save_observations
+from economy_flow_rag.market_data import (
+    BENCHMARKS,
+    revision_day,
+    save_bars,
+    save_calendar,
+    save_observations,
+)
 from economy_flow_rag.market_providers import Download, fetch_data_go_kr, fetch_prices
 from economy_flow_rag.policy_transport import USER_AGENT, PolicyTransport
 from economy_flow_rag.settings import Settings
@@ -170,9 +176,13 @@ class Collector:
         self, outcome: Outcome, results: list[SeriesResult], publisher: str, language: str
     ) -> None:
         for result in results:
-            outcome.created += await save_observations(self.dsn, result.series, result.observations)
+            now = datetime.combine(self.today(), datetime.now(KST).timetz())
+            outcome.created += await save_observations(
+                self.dsn, result.series, result.observations, now
+            )
             outcome.skipped += result.skipped
-            document = macro_document(result, publisher, language)
+            revised_on = await revision_day(self.dsn, result.series)
+            document = macro_document(result, publisher, language, revised_on)
             if document:
                 await self._publish(outcome, [document])
         if outcome.skipped:

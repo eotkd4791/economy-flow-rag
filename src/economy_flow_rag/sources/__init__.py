@@ -107,8 +107,14 @@ class SeriesResult(NamedTuple):
     skipped: int
 
 
-def macro_document(result: SeriesResult, publisher: str, language: str) -> DocumentInput | None:
-    """The latest value of each recent period as a searchable, citable text."""
+def macro_document(
+    result: SeriesResult, publisher: str, language: str, revised_on: date | None = None
+) -> DocumentInput | None:
+    """The latest value of each recent period as a searchable, citable text.
+
+    A value revised without a new release date was unknowable before the day it was
+    collected, so `revised_on` keeps the version from being dated earlier than that.
+    """
     latest: dict[date, Observation] = {}
     for item in sorted(result.observations, key=lambda item: item.released_at):
         latest[item.period_start] = item
@@ -132,7 +138,9 @@ def macro_document(result: SeriesResult, publisher: str, language: str) -> Docum
         language=language,
         title=series.title,
         publisher=publisher,
-        published_at=max(item.released_at for item in latest.values()),
+        published_at=max(
+            [item.released_at for item in latest.values()] + ([revised_on] if revised_on else [])
+        ),
         parser_version="macro-1",
         instruments=[],
     )
