@@ -15,6 +15,7 @@ from economy_flow_rag.collection import CollectionBusy, CollectionConfig, Collec
 from economy_flow_rag.database import migrate
 from economy_flow_rag.policy_transport import Fetched, PolicyTransport
 from economy_flow_rag.settings import Settings
+from economy_flow_rag.sources.ecos import EcosSeries
 
 ROOT = Path(__file__).parents[1]
 FIXTURES = ROOT / "tests/fixtures/economy"
@@ -99,9 +100,16 @@ def collector(
 
 def test_shipped_config_allows_only_reviewed_sources_and_rejects_blocked_domains() -> None:
     config = CollectionConfig.model_validate(SHIPPED)
-    reviewed = [config.dart, config.edgar, config.fred, config.central_banks[0], *config.prices]
+    reviewed = [
+        config.dart,
+        config.edgar,
+        config.ecos,
+        config.fred,
+        config.central_banks[0],
+        *config.prices,
+    ]
     assert all(item.policy.terms == "allowed" for item in reviewed)
-    rest = [config.ecos, *config.central_banks[1:]]
+    rest = config.central_banks[1:]
     assert all(item.policy.terms == "unverified" for item in rest)
     exempt = [item.provider for item in config.prices if item.policy.robots == "ignore"]
     assert exempt == ["yfinance"]
@@ -233,3 +241,74 @@ async def test_run_record_is_closed_when_issue_linking_fails(
             "SELECT status, ended_at IS NOT NULL FROM collection_runs"
         )
         assert await cursor.fetchall() == [("failed", True)]
+
+
+CPI = {
+    "area": "price",
+    "stat_code": "901Y009",
+    "item_code": "0",
+    "cycle": "M",
+    "title": "소비자물가지수 총지수",
+    "unit": "2020=100",
+    "releases": {"202610": "2026-11-02", "202611": "2026-12-02", "202612": "2026-12-05"},
+}
+
+
+async def collect_cpi(dsn: str, today: date, values: dict[str, str]) -> date:
+    """Collect the CPI as of `today` and return the published_at of its newest version."""
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/robots.txt":
+            return httpx.Response(404)
+        rows = [{"TIME": time, "DATA_VALUE": value} for time, value in values.items()]
+        return httpx.Response(
+            200, json={"StatisticSearch": {"list_total_count": len(rows), "row": rows}}
+        )
+
+    run = collector(dsn, today, handle, ecos_api_key="k")
+    run.config.ecos.series = [EcosSeries.model_validate(CPI)]
+    await run.run(only="ecos")
+    async with await psycopg.AsyncConnection.connect(dsn) as connection:
+        cursor = await connection.execute(
+            "SELECT published_at FROM document_versions ORDER BY current_seq DESC LIMIT 1"
+        )
+        row = await cursor.fetchone()
+    assert row
+    return row[0]
+
+
+async def test_appended_macro_periods_are_dated_by_their_release(empty_schema: str) -> None:
+    await migrate(empty_schema)
+    first = await collect_cpi(empty_schema, date(2026, 11, 5), {"202610": "100.0"})
+    second = await collect_cpi(
+        empty_schema, date(2026, 12, 18), {"202610": "100.0", "202611": "100.5"}
+    )
+    assert (first, second) == (date(2026, 11, 2), date(2026, 12, 2))
+
+
+async def test_revised_macro_values_are_dated_by_the_collection_day(empty_schema: str) -> None:
+    await migrate(empty_schema)
+    original = await collect_cpi(empty_schema, date(2026, 12, 3), {"202611": "100.5"})
+    revised = await collect_cpi(empty_schema, date(2026, 12, 18), {"202611": "98.1"})
+    later = await collect_cpi(
+        empty_schema, date(2026, 12, 20), {"202611": "98.1", "202612": "98.4"}
+    )
+    assert (original, revised, later) == (date(2026, 12, 2), date(2026, 12, 18), date(2026, 12, 18))
+    async with await psycopg.AsyncConnection.connect(empty_schema) as connection:
+        cursor = await connection.execute(
+            "SELECT published_at FROM document_versions ORDER BY version_no"
+        )
+        assert [row[0] for row in await cursor.fetchall()] == [
+            date(2026, 12, 2),
+            date(2026, 12, 18),
+            date(2026, 12, 18),
+        ]
+
+
+async def test_fred_vintages_keep_their_own_release_date(empty_schema: str) -> None:
+    await migrate(empty_schema)
+    for _ in range(2):
+        await collector(empty_schema, date(2026, 12, 11), fred_api_key="k").run(only="fred")
+    async with await psycopg.AsyncConnection.connect(empty_schema) as connection:
+        cursor = await connection.execute("SELECT published_at FROM document_versions")
+        assert await cursor.fetchall() == [(date(2026, 2, 11),)]

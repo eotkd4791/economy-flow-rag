@@ -137,9 +137,11 @@ async def save_calendar(
         )
 
 
-async def save_observations(dsn: str, series: Series, observations: list[Observation]) -> int:
+async def save_observations(
+    dsn: str, series: Series, observations: list[Observation], now: datetime | None = None
+) -> int:
     created = 0
-    now = datetime.now(UTC)
+    now = now or datetime.now(UTC)
     async with await psycopg.AsyncConnection.connect(dsn) as connection:
         cursor = await connection.execute(
             """INSERT INTO macro_series (id, provider, series_key, title, unit, frequency,
@@ -172,3 +174,20 @@ async def save_observations(dsn: str, series: Series, observations: list[Observa
             )
             created += inserted.rowcount
     return created
+
+
+async def revision_day(dsn: str, series: Series) -> date | None:
+    """The latest day a stored period gained a different value with no later release date."""
+    async with await psycopg.AsyncConnection.connect(dsn) as connection:
+        cursor = await connection.execute(
+            """SELECT max((o.collected_at AT TIME ZONE 'Asia/Seoul')::date)
+            FROM macro_observations o JOIN macro_series s ON s.id = o.series_id
+            WHERE s.provider=%s AND s.series_key=%s AND EXISTS (
+                SELECT 1 FROM macro_observations p WHERE p.series_id = o.series_id
+                AND p.period_start = o.period_start AND p.period_end = o.period_end
+                AND p.content_sha256 <> o.content_sha256 AND p.released_at >= o.released_at
+                AND p.collected_at < o.collected_at)""",
+            (series.provider, series.series_key),
+        )
+        row = await cursor.fetchone()
+    return row[0] if row else None

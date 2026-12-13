@@ -129,9 +129,9 @@ uv run economy-flow-rag collect-link URL --metadata metadata.json
 uv run economy-flow-rag schedule --output ~/Library/LaunchAgents/dev.holali.economy-flow-rag.collect.plist
 ```
 
-[data/sources.json](data/sources.json)에서 `terms: "allowed"`인 출처(DART, SEC EDGAR, FRED, Fed, 금융위원회 시세, yfinance)만 수집하고 나머지는 skip한다. 근거는 [ADR 0004](docs/adr/0004-multi-source-policy-market-data.md)의 live 활성화 기록에 있다. 새 출처는 이용약관과 robots.txt를 직접 확인한 뒤에만 `"allowed"`로 바꾼다. 한국 시세(종목·KOSPI)는 금융위원회 API, 미국 시세(종목·S&P 500)는 yfinance로 받는다. yfinance는 Yahoo robots.txt가 금지하지만 ADR 0004에 기록한 예외로 호출한다. 원본 시세는 로컬 DB에만 두고 공개하지 않는다. API 키와 SEC 연락처는 `.env`의 `DART_API_KEY`, `ECOS_API_KEY`, `FRED_API_KEY`, `DATA_GO_KR_API_KEY`, `SEC_USER_AGENT`에 넣는다.
+[data/sources.json](data/sources.json)에서 `terms: "allowed"`인 출처(DART, SEC EDGAR, ECOS, FRED, Fed, 금융위원회 시세, yfinance)만 수집하고 나머지는 skip한다. 근거는 [ADR 0004](docs/adr/0004-multi-source-policy-market-data.md)의 live 활성화 기록에 있다. 새 출처는 이용약관과 robots.txt를 직접 확인한 뒤에만 `"allowed"`로 바꾼다. 한국 시세(종목·KOSPI)는 금융위원회 API, 미국 시세(종목·S&P 500)는 yfinance로 받는다. yfinance는 Yahoo robots.txt가 금지하지만 ADR 0004에 기록한 예외로 호출한다. 원본 시세는 로컬 DB에만 두고 공개하지 않는다. API 키와 SEC 연락처는 `.env`의 `DART_API_KEY`, `ECOS_API_KEY`, `FRED_API_KEY`, `DATA_GO_KR_API_KEY`, `SEC_USER_AGENT`에 넣는다.
 
-- ECOS `series`는 비어 있다. 통계표·항목 code와 기간별 실제 발표일(`releases`)을 확인해 넣어야 하며, 발표일이 없는 관측치는 저장하지 않는다.
+- ECOS `series`는 기준금리(722Y001), 소비자물가지수 총지수(901Y009), 원/달러 매매기준율(731Y001)이다. 발표일(`releases`)이 없는 관측치는 저장하지 않는다. 그래서 기준금리는 금융통화위원회 결정일의 값만, 소비자물가는 공표일이 확인된 기준월만 저장한다. 매매기준율은 `"same_day"`로 그날 값을 그날 발표된 것으로 본다. 주택가격은 아직 없다. 수집 기간은 항상 최근 730일 이상을 다시 받는다.
 - 한국은행 보고서의 `listing_url`·`link_pattern`은 확인 전 자리표시자다.
 - FOMC 의사록(minutes)은 자동 수집하지 않는다. URL의 날짜는 회의일이고 공개는 약 3주 뒤라 발행일을 알 수 없다. 필요하면 `collect-link`에 `published_at`을 지정해 넣는다.
 - `issues`에는 중앙은행·수동 문서의 이슈를 직접 등록한다: `issue_key`, `occurred_on`, `title`, `source_url`, `instruments`. DART·EDGAR 공시는 자동으로 이슈가 된다. 이슈에 연결할 종목을 LLM이 추측하지 않는다.
@@ -144,6 +144,8 @@ uv run economy-flow-rag schedule --output ~/Library/LaunchAgents/dev.holali.econ
 `schedule`은 월~금 07:00 plist를 만들기만 한다. 시스템 시간대가 Asia/Seoul이 아니면 실패한다. 등록은 `launchctl bootstrap gui/$(id -u) <plist>`로 직접 한다. 실행 시각에 Docker DB와 로컬 모델 서버가 켜져 있어야 한다. 잠자기 중 지난 일정은 깨어날 때 실행되고, 전원이 꺼져 있으면 실행되지 않는다. 로그는 `data/collect.log`, `data/collect.error.log`다.
 
 한국 시세 출처: 금융위원회, 공공데이터포털(data.go.kr), 공공누리 제4유형.
+
+한국 금리·물가·환율 출처: 한국은행 ECOS에서 제공된 정보. 소비자물가지수는 국가데이터처가 작성해 ECOS에 실은 통계다.
 
 This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis. 일부 FRED series에는 제3자 권리가 있다. 수집한 본문은 로컬 검색용이며 재배포하지 않는다.
 

@@ -78,8 +78,8 @@ Successfully built dist/stock_report_rag-0.1.0-py3-none-any.whl
 
 ### 검증하지 않은 것과 알려진 한계
 
-- DART·EDGAR·ECOS·FRED·중앙은행·시세의 실제 응답 호환성. 특히 ECOS 경로·code, DART XML, 한국은행 게시판 URL은 미확인이다.
-- 각 사이트의 이용약관·robots. 배포 설정은 전부 `unverified`다.
+- DART·EDGAR·FRED·중앙은행·시세의 실제 응답 호환성. 특히 DART XML, 한국은행 게시판 URL은 미확인이다. ECOS는 2026-12-14에 기준금리·소비자물가·환율 세 series를 실제 키로 수집해 확인했다(ADR 0004).
+- 한국은행 보고서 사이트의 이용약관·robots. 배포 설정에서 이 출처만 `unverified`다. 나머지는 ADR 0004의 live 활성화 기록에 있다.
 - 시세 라이브러리 내부 요청은 개별 정책 검사를 받지 않는다. FinanceDataReader `KRX:` 비수정 가격 여부, yfinance의 분할 조정 동작은 실데이터로 확인하지 않았다.
 - 수동 링크의 IP 고정은 fake transport로 확인했다. 실제 TLS handshake는 시험하지 않았고, HTTPS proxy 환경에서는 인증서 검증이 실패한다.
 - yfinance 분할 역산은 synthetic fixture 기준이다. 실제 분할 종목으로 대조하지 않았다.
