@@ -6,7 +6,7 @@
 
 하나증권 PDF 3건 중심 검색을 공시·중앙은행·정부 공공자료 중심의 한·미 경제 흐름 검색으로 확장한다. 본문은 원본 URL과 함께 로컬 PostgreSQL에 검색용으로 저장하며 외부 재배포하지 않는다. 공부용 프로젝트이며 검증 범위는 축소하지 않는다.
 
-자동 출처는 DART, SEC EDGAR, ECOS(금리·물가·환율·주택가격), FRED, 한국은행·Fed PDF/HTML, 국내 증권사 공개 PDF다. 하나증권 manifest·추출 경로는 유지한다. 한국 일별 시세는 FinanceDataReader와 pykrx, 미국은 yfinance를 지원한다. 공급자 지원과 실제 접근 허가는 별개이며 정책 미확인 대상은 skip한다.
+자동 출처는 DART, SEC EDGAR, ECOS(금리·물가·환율·주택가격), FRED, 한국은행·Fed PDF/HTML, 국내 증권사 공개 PDF다. 하나증권 manifest·추출 경로는 유지한다. 한국 일별 시세(종목·KOSPI)는 금융위원회 공공데이터 API, 미국은 yfinance로 받는다. yfinance만 robots 예외이며 근거는 ADR 0004에 있다. pykrx·FinanceDataReader adapter는 남아 있지만 KRX 로그인 요구로 쓰지 않는다. 공급자 지원과 실제 접근 허가는 별개이며 정책 미확인 대상은 skip한다.
 
 x.com, threads.net, threads.com, tossinvest.com, blog.naver.com, seekingalpha.com 및 해당 하위 도메인은 자동 등록·수집을 거부한다. 수동 입력은 사용자가 지정한 URL 한 건만 읽으며 링크 탐색, 로그인·유료벽·접근 차단 우회는 하지 않는다. 수동 모드에도 이용약관과 접근 제한을 적용한다.
 

@@ -10,7 +10,7 @@
 
 ## 정책 실행 규칙
 
-도메인 기본 최소 간격은 1초(프로젝트 보수적 설정)이며 공식 제한·robots Crawl-delay·설정값 중 가장 긴 간격을 적용한다. SEC 호스트들은 동일 limiter 그룹으로 묶는다. 재시도·pagination·redirect·robots 요청도 예산에 포함한다. 429 Retry-After를 지키고 최대 2회만 재시도하며 401/403·DART quota 오류는 우회하지 않는다. robots는 호스트별 run당 한 번 가져오며 최대 24시간 캐시, timeout/5xx/파싱 실패/401/403은 fail closed, 404는 robots 규칙 없음으로 처리하되 terms 검토는 여전히 필수다. robots 요청의 redirect는 RFC 9309에 따라 같은 host 안에서 최대 5회 따라가고, 최종 응답을 같은 규칙으로 판정한다. 다른 host로 가거나 상한을 넘으면 fail closed다. 2026-12-13 DART가 `/robots.txt`를 `/error.html`(200 HTML)로 302 보내 robots_unavailable로 항상 skip되던 문제를 이 규칙으로 고쳤다. HTML 본문에는 robots 그룹이 없으므로 규칙 없음과 같다.
+도메인 기본 최소 간격은 1초(프로젝트 보수적 설정)이며 공식 제한·robots Crawl-delay·설정값 중 가장 긴 간격을 적용한다. SEC 호스트들은 동일 limiter 그룹으로 묶는다. 재시도·pagination·redirect·robots 요청도 예산에 포함한다. 429 Retry-After를 지키고 최대 2회만 재시도하며 401/403·DART quota 오류는 우회하지 않는다. robots는 호스트별 run당 한 번 가져오며 최대 24시간 캐시, timeout/5xx/파싱 실패/401/403/429는 fail closed, 그 밖의 4xx는 RFC 9309에 따라 robots 규칙 없음으로 처리하되 terms 검토는 여전히 필수다. robots 요청의 redirect는 RFC 9309에 따라 같은 host 안에서 최대 5회 따라가고, 최종 응답을 같은 규칙으로 판정한다. 다른 host로 가거나 상한을 넘으면 fail closed다. 2026-12-13 DART가 `/robots.txt`를 `/error.html`(200 HTML)로 302 보내 robots_unavailable로 항상 skip되던 문제를 이 규칙으로 고쳤다. HTML 본문에는 robots 그룹이 없으므로 규칙 없음과 같다.
 
 공식 HTTPS host만 자동 등록하며 redirect마다 host·경로·정책을 다시 검사한다. 수동 URL은 public IP만 허용하고 DNS 재해석·redirect 시 private/loopback/link-local·credential URL을 거부한다. 크기/시간/redirect 상한과 PDF magic 검사를 기존 경로에서 유지한다. DART ZIP은 경로 탈출·압축 해제 크기·entry 수를 제한하고 XML 외부 entity를 막는다.
 
@@ -45,7 +45,14 @@
 | Fed | 연준 정보는 public domain, 출처 표기 요청([disclaimer](https://www.federalreserve.gov/disclaimer.htm)). robots 404. |
 | DART | 개인·기업 누구나 이용 가능, 인증키 공유 금지, 이용량 제한 존재([terms](https://opendart.fss.or.kr/intro/terms.do)). 저장·재배포 조항은 없어 원문은 로컬 검색용으로만 쓴다. |
 
-시세는 로컬 학습용으로만 켜고 공개 화면에는 계산된 등락률만 싣기로 했지만, 지원하는 provider가 모두 막혀 `unverified`로 되돌렸다. pykrx 1.2와 FinanceDataReader의 KRX 경로는 KRX 로그인(`KRX_ID`/`KRX_PW`)을 요구하고, 로그인 수집은 하지 않는다. yfinance와 FinanceDataReader의 미국·S&P 500 경로는 `query2.finance.yahoo.com/v8/finance/chart`를 부르는데 Yahoo robots.txt가 이 경로를 금지한다. 그동안 등락률은 unavailable로 표시된다. 로그인 없이 약관과 robots를 지키는 시세 출처를 찾으면 다시 연다.
+시세는 provider를 시장별로 나눈다. 원본 시세는 로컬 DB에만 저장하고 Git·공개 화면에는 싣지 않으며, 공개 화면에는 서버가 계산한 등락률만 보인다.
+
+| 시장 | provider | 근거 |
+| --- | --- | --- |
+| 한국 종목·KOSPI | `datagokr`: 금융위원회 주식시세정보(`GetStockSecuritiesInfoService_V2/getStockPriceInfo_V2`)와 지수시세정보(`GetMarketIndexInfoService_V2/getStockMarketIndex_V2`) | 공식 인증키 API이며 KRX 비수정 일별 시세와 등락률을 준다. 공공누리 제4유형(출처 표시, 비상업, 변경 금지)이라 출처를 README에 표시한다. 하루 늦게 갱신된다. `apis.data.go.kr/robots.txt`는 400이며 위 4xx 규칙으로 규칙 없음이다. |
+| 미국 종목·S&P 500 | `yfinance` (`robots: "ignore"`) | 2026-12-13 사용자 결정으로 robots 예외를 둔다. Yahoo `query2.finance.yahoo.com/robots.txt`는 `Disallow: /`이고 약관은 개인 사용만 안내한다. 예외는 라이브러리 gate(`authorize`)에만 적용하고 transport의 일반 fetch는 계속 robots를 지킨다. 한 번 받은 구간은 다시 받지 않고 자동 실행은 마지막 성공일 이후만 받는다. |
+
+pykrx와 FinanceDataReader는 쓰지 않는다. KRX 경로는 로그인(`KRX_ID`/`KRX_PW`)을 요구하고, pykrx 수정주가는 `Disallow: /`인 네이버 `fchart.stock.naver.com`을 부르며 KOSPI 지수를 받지 못한다. 2026-12-10 삼성전자 종가는 금융위 186,900원, pykrx(네이버) 186,700원으로 달랐다. 종목과 기준 지수는 같은 provider에서 읽어야 초과수익률을 계산하므로(`issue_returns.load_moves`), 한국은 종목·지수를 모두 금융위 API로 받는다.
 
 ## 남은 확인 사항
 

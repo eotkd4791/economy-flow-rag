@@ -20,7 +20,7 @@
     <h1>경제 자료 수집과 색인</h1>
     <svg viewBox="0 0 1144 488" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="collect-title collect-desc">
     <title id="collect-title">경제 자료 수집과 색인</title>
-    <desc id="collect-desc">평일 아침 launchd가 collect를 실행한다. 공시·통계 API와 공개 문서는 정책 transport를 거쳐 출처 어댑터가 파싱하고, 문서 버전으로 저장한 뒤 800자 청크로 나눠 로컬 EmbeddingGemma로 임베딩해 pgvector·tsvector 검색 색인에 올린다. 통계 관측치와 시세 라이브러리의 일별 시세는 시세·지표 테이블에 저장된다.</desc>
+    <desc id="collect-desc">평일 아침 launchd가 collect를 실행한다. 공시·통계 API와 공개 문서는 정책 transport를 거쳐 출처 어댑터가 파싱하고, 문서 버전으로 저장한 뒤 800자 청크로 나눠 로컬 EmbeddingGemma로 임베딩해 pgvector·tsvector 검색 색인에 올린다. 통계 관측치와 시세 출처의 일별 시세는 시세·지표 테이블에 저장된다.</desc>
     <defs>
   <marker id="collect-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
   <marker id="collect-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#eb6c36"/></marker>
@@ -64,8 +64,8 @@
     <rect x="40" y="328" width="144" height="64" rx="6" fill="rgba(45,49,66,0.03)" stroke="rgba(45,49,66,0.30)" stroke-width="1"/>
     <rect x="48" y="336" width="24" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.22)" stroke-width="0.8"/>
     <text x="60" y="345" fill="#7a8399" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">LIB</text>
-    <text x="112" y="364" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif" text-anchor="middle">시세 라이브러리</text>
-    <text x="112" y="380" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">pykrx·FDR·yfinance</text>
+    <text x="112" y="364" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif" text-anchor="middle">시세 출처</text>
+    <text x="112" y="380" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">data.go.kr·yfinance</text>
     <rect x="224" y="140" width="144" height="64" rx="6" fill="#f5f5f5"/>
     <rect x="224" y="140" width="144" height="64" rx="6" fill="rgba(235,108,54,0.08)" stroke="#eb6c36" stroke-width="1"/>
     <rect x="232" y="148" width="36" height="12" rx="2" fill="transparent" stroke="rgba(235,108,54,0.50)" stroke-width="0.8"/>

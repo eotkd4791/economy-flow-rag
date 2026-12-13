@@ -46,14 +46,14 @@
   ],
   "prices": [
     {
-      "provider": "pykrx",
-      "policy": {"allowed_hosts": ["data.krx.co.kr"], "terms": "unverified"},
-      "upstream_url": "https://data.krx.co.kr/",
+      "provider": "datagokr",
+      "policy": {"allowed_hosts": ["apis.data.go.kr"], "terms": "allowed"},
+      "upstream_url": "https://apis.data.go.kr/1160100/",
       "instruments": ["KRX:005930", "KRX:000660", "KRX:005380"]
     },
     {
       "provider": "yfinance",
-      "policy": {"allowed_hosts": ["query2.finance.yahoo.com"], "terms": "unverified"},
+      "policy": {"allowed_hosts": ["query2.finance.yahoo.com"], "terms": "allowed", "robots": "ignore"},
       "upstream_url": "https://query2.finance.yahoo.com/v8/finance/chart/",
       "instruments": ["US:AAPL", "US:NVDA"]
     }

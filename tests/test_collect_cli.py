@@ -3,16 +3,17 @@ import json
 from pathlib import Path
 
 import httpx
+import pandas
 import pytest
 from economy import FakeModels
 from typer.testing import CliRunner, Result
 
-from economy_flow_rag import cli
+from economy_flow_rag import cli, market_providers
 from economy_flow_rag.database import migrate
 
 ROOT = Path(__file__).parents[1]
 SHIPPED = json.loads((ROOT / "data/sources.json").read_text())
-KEYS = ("DART_API_KEY", "ECOS_API_KEY", "FRED_API_KEY", "SEC_USER_AGENT")
+KEYS = ("DART_API_KEY", "ECOS_API_KEY", "FRED_API_KEY", "DATA_GO_KR_API_KEY", "SEC_USER_AGENT")
 
 
 class Models(FakeModels):
@@ -50,9 +51,16 @@ async def invoke(*arguments: str) -> Result:
     return await asyncio.to_thread(CliRunner().invoke, cli.app, list(arguments))
 
 
-async def test_shipped_config_without_keys_reaches_only_the_keyless_reviewed_source(
-    seen: list[str],
+async def test_shipped_config_without_keys_reaches_only_the_keyless_reviewed_sources(
+    seen: list[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    symbols: list[str] = []
+
+    def download(symbol: str, start: object, end: object) -> pandas.DataFrame:
+        symbols.append(symbol)
+        return pandas.DataFrame()
+
+    monkeypatch.setattr(market_providers, "_download_yfinance", download)
     result = await invoke("collect", "--config", str(ROOT / "data/sources.json"))
     assert result.exit_code == 0, result.output
     report = json.loads(result.stdout[result.stdout.index("{") :])
@@ -61,9 +69,11 @@ async def test_shipped_config_without_keys_reaches_only_the_keyless_reviewed_sou
         None,
         "missing_key",
         "missing_user_agent",
+        "no_new_data",
         "policy_unverified",
     }
     assert {url.split("/")[2] for url in seen} == {"www.federalreserve.gov"}
+    assert symbols == ["^GSPC"]
 
 
 async def test_failed_source_exits_one_and_others_still_run(

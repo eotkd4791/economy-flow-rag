@@ -26,7 +26,7 @@ x.com·Threads·토스증권·네이버 블로그·Seeking Alpha처럼 자동 �
 - 외부로 나가는 모든 HTTP 요청은 [정책 transport](src/economy_flow_rag/policy_transport.py) 한 곳을 지난다. 허용 호스트, robots.txt, 도메인별 요청 간격, 응답 크기, 사설 IP 차단(SSRF)을 여기서 검사한다.
 - [출처 어댑터](src/economy_flow_rag/sources/)가 응답을 문서 또는 통계 관측치로 파싱한다. 문서는 URL과 본문 해시로 버전을 만든다. 같은 본문이면 새 행을 만들지 않고, 본문이 바뀌면 새 버전을 남긴다.
 - [색인 발행](src/economy_flow_rag/document_ingestion.py)은 문서를 약 800자(100자 겹침) 청크로 나누고, 로컬 EmbeddingGemma로 768차원 벡터를 만들고, Kiwi 형태소로 키워드 색인을 만든다. 모든 청크가 성공해야 색인이 검색에 노출된다. 처리 버전에 임베딩 모델 fingerprint가 들어 있어서 모델을 바꾸면 다시 색인한다.
-- 일별 시세는 pykrx·FinanceDataReader·yfinance로 받는다. 이 라이브러리들의 내부 요청은 정책 transport로 보낼 수 없어서, 선언한 upstream의 robots와 호출 간격만 확인한다.
+- 일별 시세는 한국은 금융위원회 공식 API(정책 transport 경유), 미국은 yfinance로 받는다. yfinance의 내부 요청은 정책 transport로 보낼 수 없고, Yahoo robots.txt 금지를 ADR 0004에 기록한 예외로 둔다. 호출 간격은 계속 지킨다.
 
 ### 질문 처리
 
@@ -128,19 +128,21 @@ uv run economy-flow-rag collect-link URL --metadata metadata.json
 uv run economy-flow-rag schedule --output ~/Library/LaunchAgents/dev.holali.economy-flow-rag.collect.plist
 ```
 
-[data/sources.json](data/sources.json)에서 `terms: "allowed"`인 출처(DART, SEC EDGAR, FRED, Fed)만 수집하고 나머지는 skip한다. 근거는 [ADR 0004](docs/adr/0004-multi-source-policy-market-data.md)의 live 활성화 기록에 있다. 새 출처는 이용약관과 robots.txt를 직접 확인한 뒤에만 `"allowed"`로 바꾼다. 시세 provider는 KRX 로그인 요구와 Yahoo robots 금지로 아직 꺼져 있어 등락률은 unavailable로 나온다. API 키와 SEC 연락처는 `.env`의 `DART_API_KEY`, `ECOS_API_KEY`, `FRED_API_KEY`, `SEC_USER_AGENT`에 넣는다.
+[data/sources.json](data/sources.json)에서 `terms: "allowed"`인 출처(DART, SEC EDGAR, FRED, Fed, 금융위원회 시세, yfinance)만 수집하고 나머지는 skip한다. 근거는 [ADR 0004](docs/adr/0004-multi-source-policy-market-data.md)의 live 활성화 기록에 있다. 새 출처는 이용약관과 robots.txt를 직접 확인한 뒤에만 `"allowed"`로 바꾼다. 한국 시세(종목·KOSPI)는 금융위원회 API, 미국 시세(종목·S&P 500)는 yfinance로 받는다. yfinance는 Yahoo robots.txt가 금지하지만 ADR 0004에 기록한 예외로 호출한다. 원본 시세는 로컬 DB에만 두고 공개하지 않는다. API 키와 SEC 연락처는 `.env`의 `DART_API_KEY`, `ECOS_API_KEY`, `FRED_API_KEY`, `DATA_GO_KR_API_KEY`, `SEC_USER_AGENT`에 넣는다.
 
 - ECOS `series`는 비어 있다. 통계표·항목 code와 기간별 실제 발표일(`releases`)을 확인해 넣어야 하며, 발표일이 없는 관측치는 저장하지 않는다.
 - 한국은행 보고서의 `listing_url`·`link_pattern`은 확인 전 자리표시자다.
 - FOMC 의사록(minutes)은 자동 수집하지 않는다. URL의 날짜는 회의일이고 공개는 약 3주 뒤라 발행일을 알 수 없다. 필요하면 `collect-link`에 `published_at`을 지정해 넣는다.
 - `issues`에는 중앙은행·수동 문서의 이슈를 직접 등록한다: `issue_key`, `occurred_on`, `title`, `source_url`, `instruments`. DART·EDGAR 공시는 자동으로 이슈가 된다. 이슈에 연결할 종목을 LLM이 추측하지 않는다.
-- 시세 라이브러리는 `allowed`로 바꾸면 선언한 upstream의 robots와 호출 간격만 확인하므로, 라이브러리가 실제로 접속하는 곳까지 검토한 뒤 켠다.
+- 시세 라이브러리(yfinance)는 내부 요청을 transport로 보낼 수 없어서 선언한 upstream의 terms와 호출 간격만 확인한다. `robots: "ignore"`는 이 확인에서 robots만 빼는 예외이며 일반 fetch에는 적용되지 않는다.
 - 요약의 출처별 상태는 success/failed/skip이다. 실패가 있으면 종료 코드 1, 설정 오류는 2다.
 - 실제 공급자 호환 확인은 `uv run economy-flow-rag collect --source SOURCE_ID --smoke --maximum 1`로 직접 실행한다(실제 네트워크 사용).
 
 `collect-link`의 metadata 예: `{"terms_reviewed": true, "publisher": "작성자", "instruments": [], "published_at": "2026-02-03"}`. 링크 하나만 읽으며, robots.txt가 금지하면 수동 입력이어도 가져오지 않는다.
 
 `schedule`은 월~금 07:00 plist를 만들기만 한다. 시스템 시간대가 Asia/Seoul이 아니면 실패한다. 등록은 `launchctl bootstrap gui/$(id -u) <plist>`로 직접 한다. 실행 시각에 Docker DB와 로컬 모델 서버가 켜져 있어야 한다. 잠자기 중 지난 일정은 깨어날 때 실행되고, 전원이 꺼져 있으면 실행되지 않는다. 로그는 `data/collect.log`, `data/collect.error.log`다.
+
+한국 시세 출처: 금융위원회, 공공데이터포털(data.go.kr), 공공누리 제4유형.
 
 This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis. 일부 FRED series에는 제3자 권리가 있다. 수집한 본문은 로컬 검색용이며 재배포하지 않는다.
 
