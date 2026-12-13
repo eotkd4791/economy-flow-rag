@@ -1,0 +1,35 @@
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      db:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: economy_flow_rag
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: economy_flow_rag
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd "pg_isready -U economy_flow_rag -d economy_flow_rag"
+          --health-interval 3s --health-timeout 3s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgresql://economy_flow_rag:ci-only-password@127.0.0.1:55432/economy_flow_rag
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv python install 3.12
+      - run: scripts/check.sh
