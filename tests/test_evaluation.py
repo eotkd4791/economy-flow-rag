@@ -4,12 +4,12 @@ from pathlib import Path
 
 from economy import FakeModels, document
 
-from stock_rag.database import migrate
-from stock_rag.document_ingestion import publish_document
-from stock_rag.documents import DocumentInput, Instrument
-from stock_rag.evaluation import evaluate
-from stock_rag.inference import InferenceError
-from stock_rag.settings import Settings
+from economy_flow_rag.database import migrate
+from economy_flow_rag.document_ingestion import publish_document
+from economy_flow_rag.documents import DocumentInput, Instrument
+from economy_flow_rag.evaluation import evaluate
+from economy_flow_rag.inference import InferenceError
+from economy_flow_rag.settings import Settings
 
 ROOT = Path(__file__).parents[1]
 CASES = json.loads((ROOT / "data/evaluation-economy.json").read_text())

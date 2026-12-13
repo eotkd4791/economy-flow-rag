@@ -5,9 +5,9 @@ from google import genai
 from google.genai import types
 from pydantic import SecretStr
 
-from stock_rag.gemini import Gemini
-from stock_rag.models import ResolvedQuestion
-from stock_rag.settings import Settings
+from economy_flow_rag.gemini import Gemini
+from economy_flow_rag.models import ResolvedQuestion
+from economy_flow_rag.settings import Settings
 
 
 async def test_native_json_schema_reaches_api_without_proto_conversion() -> None:
@@ -52,8 +52,8 @@ async def test_native_json_schema_reaches_api_without_proto_conversion() -> None
 async def test_quote_is_resolved_from_original_text_instead_of_generated_copy() -> None:
     from datetime import date
 
-    from stock_rag.models import Preferences
-    from stock_rag.retrieval import Evidence
+    from economy_flow_rag.models import Preferences
+    from economy_flow_rag.retrieval import Evidence
 
     def handle(request: httpx.Request) -> httpx.Response:
         text = json.dumps(

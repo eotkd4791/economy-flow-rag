@@ -5,9 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from stock_rag.database import migrate
-from stock_rag.issue_returns import compute_moves, contiguous_sessions, load_moves
-from stock_rag.market_data import Bar, save_bars, save_calendar
+from economy_flow_rag.database import migrate
+from economy_flow_rag.issue_returns import compute_moves, contiguous_sessions, load_moves
+from economy_flow_rag.market_data import Bar, save_bars, save_calendar
 
 ORACLE = json.loads((Path(__file__).parent / "fixtures/economy/returns/oracle.json").read_text())
 

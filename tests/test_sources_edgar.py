@@ -1,8 +1,8 @@
 from datetime import date
 from pathlib import Path
 
-from stock_rag.policy_transport import Fetched
-from stock_rag.sources.edgar import collect_edgar
+from economy_flow_rag.policy_transport import Fetched
+from economy_flow_rag.sources.edgar import collect_edgar
 
 FIXTURES = Path(__file__).parent / "fixtures/economy/edgar"
 

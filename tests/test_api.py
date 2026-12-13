@@ -14,15 +14,15 @@ from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from psycopg import sql
 from psycopg.conninfo import make_conninfo
 
-from stock_rag.api import create_app
-from stock_rag.database import Database, migrate, request_hash
-from stock_rag.domain import HistoryMessage
-from stock_rag.gemini import GenerationError
-from stock_rag.inference import InferenceTimeout, LocalInference
-from stock_rag.interfaces import RuntimeInference
-from stock_rag.models import AnswerDraft, CitationDraft, MessageInput, Preferences
-from stock_rag.retrieval import Evidence
-from stock_rag.settings import Settings
+from economy_flow_rag.api import create_app
+from economy_flow_rag.database import Database, migrate, request_hash
+from economy_flow_rag.domain import HistoryMessage
+from economy_flow_rag.gemini import GenerationError
+from economy_flow_rag.inference import InferenceTimeout, LocalInference
+from economy_flow_rag.interfaces import RuntimeInference
+from economy_flow_rag.models import AnswerDraft, CitationDraft, MessageInput, Preferences
+from economy_flow_rag.retrieval import Evidence
+from economy_flow_rag.settings import Settings
 
 ALICE = "alice-test-token-0000000000000000"
 BOB = "bob-test-token-000000000000000000"

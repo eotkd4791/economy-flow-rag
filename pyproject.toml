@@ -1,7 +1,7 @@
 [project]
-name = "stock-report-rag"
+name = "economy-flow-rag"
 version = "0.1.0"
-description = "Grounded Korean equity report Q&A with local retrieval and persistent memory"
+description = "Grounded Korea-US economic flow Q&A over disclosures and public data, with local retrieval and persistent memory"
 requires-python = ">=3.12,<3.14"
 dependencies = [
   "fastapi>=0.115,<1",
@@ -24,7 +24,7 @@ dependencies = [
   "pandas>=2.2,<4",
 ]
 [project.scripts]
-stock-rag = "stock_rag.cli:app"
+economy-flow-rag = "economy_flow_rag.cli:app"
 [dependency-groups]
 dev = [
     "pytest>=8,<10",
@@ -45,10 +45,10 @@ line-length = 100
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
 [tool.hatch.build.targets.wheel]
-packages = ["src/stock_rag"]
+packages = ["src/economy_flow_rag"]
 
 [tool.hatch.build.targets.wheel.force-include]
-"migrations" = "stock_rag/migrations"
+"migrations" = "economy_flow_rag/migrations"
 
 [tool.pyright]
 typeCheckingMode = "standard"

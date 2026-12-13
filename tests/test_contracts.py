@@ -4,12 +4,12 @@ from uuid import uuid4
 import pytest
 from pydantic import ValidationError
 
-from stock_rag.domain import Evidence
-from stock_rag.interfaces import DocumentEmbedder
-from stock_rag.models import MessageInput
-from stock_rag.retrieval import processing_version
-from stock_rag.workflow import validate_answer
-from stock_rag.workflow_state import serialize_evidence
+from economy_flow_rag.domain import Evidence
+from economy_flow_rag.interfaces import DocumentEmbedder
+from economy_flow_rag.models import MessageInput
+from economy_flow_rag.retrieval import processing_version
+from economy_flow_rag.workflow import validate_answer
+from economy_flow_rag.workflow_state import serialize_evidence
 
 
 class DocumentsOnly:

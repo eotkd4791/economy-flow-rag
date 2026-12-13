@@ -28,7 +28,7 @@ for wheel in Path('dist').glob('*.whl'):
     with zipfile.ZipFile(wheel) as archive:
         names = archive.namelist()
         for migration in Path('migrations').glob('*.sql'):
-            if f'stock_rag/migrations/{migration.name}' not in names:
+            if f'economy_flow_rag/migrations/{migration.name}' not in names:
                 raise SystemExit(f'Wheel does not include {migration.name}')
 print({'dist_bytes': size, 'wheel_migrations': 'present'})
 PY

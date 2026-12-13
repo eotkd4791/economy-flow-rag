@@ -5,14 +5,14 @@ import httpx
 import pytest
 from pydantic import SecretStr
 
-from stock_rag.inference import (
+from economy_flow_rag.inference import (
     EMBEDDING_ALIAS,
     RERANKING_ALIAS,
     InferenceError,
     InferenceTimeout,
     LocalInference,
 )
-from stock_rag.settings import Settings
+from economy_flow_rag.settings import Settings
 
 
 @pytest.mark.asyncio

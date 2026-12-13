@@ -2,8 +2,8 @@ import psycopg
 import pytest
 from economy import FakeModels, document
 
-from stock_rag.database import migrate
-from stock_rag.document_ingestion import publish_document
+from economy_flow_rag.database import migrate
+from economy_flow_rag.document_ingestion import publish_document
 
 
 async def counts(dsn: str) -> tuple[int, int]:

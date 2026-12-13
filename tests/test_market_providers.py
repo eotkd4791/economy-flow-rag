@@ -7,7 +7,7 @@ import pandas
 import pytest
 import yfinance
 
-from stock_rag.market_providers import fetch_prices
+from economy_flow_rag.market_providers import fetch_prices
 
 FIXTURES = Path(__file__).parent / "fixtures/economy"
 TODAY = date(2026, 2, 1)

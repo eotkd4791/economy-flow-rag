@@ -5,8 +5,8 @@ import psycopg
 import pytest
 from pydantic import ValidationError
 
-from stock_rag.database import migrate
-from stock_rag.market_data import Observation, Series, save_observations
+from economy_flow_rag.database import migrate
+from economy_flow_rag.market_data import Observation, Series, save_observations
 
 SERIES = Series(
     provider="fred",

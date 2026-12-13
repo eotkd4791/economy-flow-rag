@@ -3,7 +3,7 @@ from typing import LiteralString, cast
 
 import psycopg
 
-from stock_rag.database import migrate
+from economy_flow_rag.database import migrate
 
 
 async def applied(dsn: str) -> list[str]:

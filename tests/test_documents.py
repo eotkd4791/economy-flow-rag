@@ -5,8 +5,8 @@ import pytest
 from economy import document
 from pydantic import ValidationError
 
-from stock_rag.database import migrate
-from stock_rag.documents import DocumentInput, Instrument, save_document
+from economy_flow_rag.database import migrate
+from economy_flow_rag.documents import DocumentInput, Instrument, save_document
 
 REQUIRED = [name for name, field in DocumentInput.model_fields.items() if field.is_required()]
 

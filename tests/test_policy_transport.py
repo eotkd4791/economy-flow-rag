@@ -5,8 +5,8 @@ from typing import Any
 import httpx
 import pytest
 
-from stock_rag.collection_policy import PolicyRejected, PolicySkip, SourcePolicy
-from stock_rag.policy_transport import PolicyTransport
+from economy_flow_rag.collection_policy import PolicyRejected, PolicySkip, SourcePolicy
+from economy_flow_rag.policy_transport import PolicyTransport
 
 
 class Clock:

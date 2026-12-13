@@ -3,7 +3,7 @@
 from datetime import UTC, date, datetime
 from typing import Any
 
-from stock_rag.documents import DocumentInput, Section, body_of, sha256_hex
+from economy_flow_rag.documents import DocumentInput, Section, body_of, sha256_hex
 
 
 def document(text: str = "기준금리를 동결했다.", **changes: Any) -> DocumentInput:

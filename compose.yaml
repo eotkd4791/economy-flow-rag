@@ -1,17 +1,17 @@
-name: stock-report-rag
+name: economy-flow-rag
 services:
   db:
     image: pgvector/pgvector:pg17
     environment:
-      POSTGRES_USER: stock_rag
+      POSTGRES_USER: economy_flow_rag
       POSTGRES_PASSWORD: local-rag-password
-      POSTGRES_DB: stock_rag
+      POSTGRES_DB: economy_flow_rag
     ports:
       - "127.0.0.1:55432:5432"
     volumes:
-      - stock_rag_postgres:/var/lib/postgresql/data
+      - economy_flow_rag_postgres:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U stock_rag -d stock_rag"]
+      test: ["CMD-SHELL", "pg_isready -U economy_flow_rag -d economy_flow_rag"]
       interval: 3s
       timeout: 3s
       retries: 10
@@ -20,7 +20,7 @@ services:
     profiles: [app]
     env_file: .env
     environment:
-      DATABASE_URL: postgresql://stock_rag:local-rag-password@db:5432/stock_rag
+      DATABASE_URL: postgresql://economy_flow_rag:local-rag-password@db:5432/economy_flow_rag
       EMBEDDING_URL: http://host.docker.internal:8091
       RERANKING_URL: http://host.docker.internal:8092
     ports:
@@ -31,4 +31,4 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
 volumes:
-  stock_rag_postgres:
+  economy_flow_rag_postgres:

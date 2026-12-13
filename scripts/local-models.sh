@@ -15,8 +15,8 @@ import subprocess
 import sys
 import time
 
-from stock_rag.inference import EMBEDDING_ALIAS, RERANKING_ALIAS, LocalInference
-from stock_rag.settings import Settings
+from economy_flow_rag.inference import EMBEDDING_ALIAS, RERANKING_ALIAS, LocalInference
+from economy_flow_rag.settings import Settings
 
 parser = argparse.ArgumentParser(description="Serve existing QMD models without changing QMD")
 parser.add_argument("command", choices=["start", "stop", "status", "probe", "check", "--check"])

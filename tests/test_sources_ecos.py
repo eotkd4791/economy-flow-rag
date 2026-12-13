@@ -5,10 +5,10 @@ from pathlib import Path
 
 import pytest
 
-from stock_rag.collection_policy import PolicySkip
-from stock_rag.policy_transport import Fetched
-from stock_rag.sources import SourceError, macro_document
-from stock_rag.sources.ecos import EcosSeries, collect_ecos, parse_rows
+from economy_flow_rag.collection_policy import PolicySkip
+from economy_flow_rag.policy_transport import Fetched
+from economy_flow_rag.sources import SourceError, macro_document
+from economy_flow_rag.sources.ecos import EcosSeries, collect_ecos, parse_rows
 
 FIXTURES = Path(__file__).parent / "fixtures/economy/ecos"
 CATALOG = [

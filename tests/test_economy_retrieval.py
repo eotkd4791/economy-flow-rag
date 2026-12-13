@@ -4,11 +4,11 @@ from typing import Any
 import psycopg
 from economy import FakeModels, document
 
-from stock_rag.database import migrate
-from stock_rag.document_ingestion import link_legacy_reports, publish_document
-from stock_rag.documents import Instrument
-from stock_rag.retrieval import any_term_query, processing_version, retrieve
-from stock_rag.workflow_state import serialize_evidence
+from economy_flow_rag.database import migrate
+from economy_flow_rag.document_ingestion import link_legacy_reports, publish_document
+from economy_flow_rag.documents import Instrument
+from economy_flow_rag.retrieval import any_term_query, processing_version, retrieve
+from economy_flow_rag.workflow_state import serialize_evidence
 
 APPLE = Instrument(market="US", symbol="AAPL")
 SAMSUNG = Instrument(market="KRX", symbol="005930")

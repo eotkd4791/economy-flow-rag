@@ -7,15 +7,15 @@ import httpx
 from economy import FakeModels, document
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 
-from stock_rag.api import create_app
-from stock_rag.database import migrate
-from stock_rag.document_ingestion import publish_document
-from stock_rag.documents import Instrument
-from stock_rag.domain import Evidence, HistoryMessage
-from stock_rag.issues import link_issue
-from stock_rag.market_data import Bar, save_bars, save_calendar
-from stock_rag.models import AnswerDraft, CitationDraft, Preferences
-from stock_rag.settings import Settings
+from economy_flow_rag.api import create_app
+from economy_flow_rag.database import migrate
+from economy_flow_rag.document_ingestion import publish_document
+from economy_flow_rag.documents import Instrument
+from economy_flow_rag.domain import Evidence, HistoryMessage
+from economy_flow_rag.issues import link_issue
+from economy_flow_rag.market_data import Bar, save_bars, save_calendar
+from economy_flow_rag.models import AnswerDraft, CitationDraft, Preferences
+from economy_flow_rag.settings import Settings
 
 TOKEN = "alice-test-token-0000000000000000"
 APPLE = Instrument(market="US", symbol="AAPL")

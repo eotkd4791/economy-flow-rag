@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from stock_rag.ingestion import ReportSource, chunk_page, validate_source_url
+from economy_flow_rag.ingestion import ReportSource, chunk_page, validate_source_url
 
 
 def test_download_rejects_non_official_targets() -> None:
@@ -80,9 +80,9 @@ async def test_ingestion_publishes_atomically_and_filters_before_ranking(tmp_pat
     from psycopg import sql
     from psycopg.conninfo import make_conninfo
 
-    from stock_rag.database import migrate
-    from stock_rag.ingestion import ingest_manifest
-    from stock_rag.retrieval import retrieve
+    from economy_flow_rag.database import migrate
+    from economy_flow_rag.ingestion import ingest_manifest
+    from economy_flow_rag.retrieval import retrieve
 
     database_url = os.environ.get("TEST_DATABASE_URL")
     if not database_url:
@@ -158,7 +158,7 @@ async def test_download_does_not_follow_redirect_outside_official_hosts(
 ) -> None:
     import httpx
 
-    from stock_rag.ingestion import download_pdf
+    from economy_flow_rag.ingestion import download_pdf
 
     requests: list[str] = []
 

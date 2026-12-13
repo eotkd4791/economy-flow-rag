@@ -3,9 +3,9 @@ from decimal import Decimal
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from stock_rag.policy_transport import Fetched
-from stock_rag.sources import macro_document
-from stock_rag.sources.fred import collect_fred, period_end
+from economy_flow_rag.policy_transport import Fetched
+from economy_flow_rag.sources import macro_document
+from economy_flow_rag.sources.fred import collect_fred, period_end
 
 FIXTURES = Path(__file__).parent / "fixtures/economy/fred"
 FILES = {

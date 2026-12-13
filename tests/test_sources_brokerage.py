@@ -6,11 +6,11 @@ import pytest
 from economy import FakeModels
 from pdf import make_pdf
 
-from stock_rag.database import migrate
-from stock_rag.document_ingestion import link_legacy_reports, publish_document
-from stock_rag.policy_transport import Fetched
-from stock_rag.sources import SourceError
-from stock_rag.sources.brokerage import collect_brokerage, load_manifest, parse_brokerage
+from economy_flow_rag.database import migrate
+from economy_flow_rag.document_ingestion import link_legacy_reports, publish_document
+from economy_flow_rag.policy_transport import Fetched
+from economy_flow_rag.sources import SourceError
+from economy_flow_rag.sources.brokerage import collect_brokerage, load_manifest, parse_brokerage
 
 ROOT = Path(__file__).parent
 PDF = make_pdf(

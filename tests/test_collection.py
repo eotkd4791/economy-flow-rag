@@ -10,10 +10,10 @@ import pytest
 from economy import FakeModels
 from pydantic import ValidationError
 
-from stock_rag.collection import CollectionBusy, CollectionConfig, Collector
-from stock_rag.database import migrate
-from stock_rag.policy_transport import Fetched, PolicyTransport
-from stock_rag.settings import Settings
+from economy_flow_rag.collection import CollectionBusy, CollectionConfig, Collector
+from economy_flow_rag.database import migrate
+from economy_flow_rag.policy_transport import Fetched, PolicyTransport
+from economy_flow_rag.settings import Settings
 
 ROOT = Path(__file__).parents[1]
 FIXTURES = ROOT / "tests/fixtures/economy"

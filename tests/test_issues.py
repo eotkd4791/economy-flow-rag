@@ -3,9 +3,9 @@ from typing import Literal
 
 from economy import document
 
-from stock_rag.database import migrate
-from stock_rag.documents import Instrument, save_document
-from stock_rag.issues import disclosure_key, find_issues, link_issue
+from economy_flow_rag.database import migrate
+from economy_flow_rag.documents import Instrument, save_document
+from economy_flow_rag.issues import disclosure_key, find_issues, link_issue
 
 SAMSUNG = Instrument(market="KRX", symbol="005930")
 HYNIX = Instrument(market="KRX", symbol="000660")

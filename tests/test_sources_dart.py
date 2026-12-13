@@ -6,10 +6,10 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
-from stock_rag.collection_policy import PolicySkip
-from stock_rag.policy_transport import Fetched
-from stock_rag.sources import SourceError
-from stock_rag.sources.dart import collect_dart, parse_document, parse_list
+from economy_flow_rag.collection_policy import PolicySkip
+from economy_flow_rag.policy_transport import Fetched
+from economy_flow_rag.sources import SourceError
+from economy_flow_rag.sources.dart import collect_dart, parse_document, parse_list
 
 FIXTURES = Path(__file__).parent / "fixtures/economy/dart"
 

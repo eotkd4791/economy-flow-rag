@@ -6,7 +6,7 @@ from uuid import uuid4
 
 import httpx
 
-from stock_rag.settings import Settings
+from economy_flow_rag.settings import Settings
 
 
 async def main() -> None:

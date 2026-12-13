@@ -5,8 +5,8 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from stock_rag.database import migrate
-from stock_rag.market_data import Bar, load_bars, save_bars, save_calendar
+from economy_flow_rag.database import migrate
+from economy_flow_rag.market_data import Bar, load_bars, save_bars, save_calendar
 
 
 def bar(day: int = 5, **changes: Any) -> Bar:

@@ -3,13 +3,13 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from stock_rag.collection_policy import RobotsRules, SourcePolicy, is_blocked
+from economy_flow_rag.collection_policy import RobotsRules, SourcePolicy, is_blocked
 
 ROBOTS = (Path(__file__).parent / "fixtures/economy/policy/robots.txt").read_text()
 
 
 def test_robots_longest_match_and_wildcards() -> None:
-    rules = RobotsRules(ROBOTS, "stock-rag-study/0.1")
+    rules = RobotsRules(ROBOTS, "economy-flow-rag-study/0.1")
     assert rules.allowed("https://example.org/public")
     assert not rules.allowed("https://example.org/private/a")
     assert rules.allowed("https://example.org/private/press/a")
@@ -44,6 +44,6 @@ def test_blocked_domain_cannot_be_registered_for_automatic_collection() -> None:
 def test_only_an_exact_nonempty_agent_group_overrides_the_wildcard() -> None:
     for name in ("", "rag", "stock"):
         text = f"User-agent: *\nDisallow: /\n\nUser-agent: {name}\nAllow: /\n"
-        assert not RobotsRules(text, "stock-rag-study/0.1").allowed("https://example.org/a")
-    named = "User-agent: *\nDisallow: /\n\nUser-agent: Stock-RAG-Study\nAllow: /\n"
-    assert RobotsRules(named, "stock-rag-study/0.1").allowed("https://example.org/a")
+        assert not RobotsRules(text, "economy-flow-rag-study/0.1").allowed("https://example.org/a")
+    named = "User-agent: *\nDisallow: /\n\nUser-agent: Economy-Flow-RAG-Study\nAllow: /\n"
+    assert RobotsRules(named, "economy-flow-rag-study/0.1").allowed("https://example.org/a")

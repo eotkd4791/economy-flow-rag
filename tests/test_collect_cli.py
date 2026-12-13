@@ -7,8 +7,8 @@ import pytest
 from economy import FakeModels
 from typer.testing import CliRunner, Result
 
-from stock_rag import cli
-from stock_rag.database import migrate
+from economy_flow_rag import cli
+from economy_flow_rag.database import migrate
 
 ROOT = Path(__file__).parents[1]
 SHIPPED = json.loads((ROOT / "data/sources.json").read_text())

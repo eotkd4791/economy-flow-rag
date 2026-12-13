@@ -6,9 +6,9 @@ import httpx
 import pytest
 from pydantic import ValidationError
 
-from stock_rag.policy_transport import PolicyTransport
-from stock_rag.sources import SourceError
-from stock_rag.sources.manual import ManualMetadata, collect_link, parse_manual
+from economy_flow_rag.policy_transport import PolicyTransport
+from economy_flow_rag.sources import SourceError
+from economy_flow_rag.sources.manual import ManualMetadata, collect_link, parse_manual
 
 RAW = (Path(__file__).parent / "fixtures/economy/manual/post.html").read_bytes()
 URL = "https://blog.naver.com/someone/1"

@@ -4,13 +4,13 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from stock_rag import cli
-from stock_rag.schedule import launch_agent
+from economy_flow_rag import cli
+from economy_flow_rag.schedule import launch_agent
 
 
 def project(tmp_path: Path) -> Path:
     (tmp_path / ".venv/bin").mkdir(parents=True)
-    (tmp_path / ".venv/bin/stock-rag").write_text("")
+    (tmp_path / ".venv/bin/economy-flow-rag").write_text("")
     (tmp_path / "data").mkdir()
     (tmp_path / "data/sources.json").write_text("{}")
     return tmp_path
@@ -23,7 +23,7 @@ def test_weekdays_at_seven_with_absolute_paths(tmp_path: Path) -> None:
         {"Weekday": day, "Hour": 7, "Minute": 0} for day in (1, 2, 3, 4, 5)
     ]
     assert agent["ProgramArguments"] == [
-        str(root / ".venv/bin/stock-rag"),
+        str(root / ".venv/bin/economy-flow-rag"),
         "collect",
         "--config",
         str(root / "data/sources.json"),

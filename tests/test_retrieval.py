@@ -2,7 +2,7 @@ import math
 
 import pytest
 
-from stock_rag.retrieval import reciprocal_rank_fusion, vector_literal
+from economy_flow_rag.retrieval import reciprocal_rank_fusion, vector_literal
 
 
 def test_rrf_rewards_agreement_without_adding_incompatible_scores() -> None:

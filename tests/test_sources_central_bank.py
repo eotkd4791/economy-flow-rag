@@ -6,9 +6,14 @@ from pathlib import Path
 import pytest
 from pdf import make_pdf
 
-from stock_rag.policy_transport import Fetched
-from stock_rag.sources import SourceError
-from stock_rag.sources.central_bank import Bank, collect_central_bank, date_in_url, pdf_sections
+from economy_flow_rag.policy_transport import Fetched
+from economy_flow_rag.sources import SourceError
+from economy_flow_rag.sources.central_bank import (
+    Bank,
+    collect_central_bank,
+    date_in_url,
+    pdf_sections,
+)
 
 FIXTURES = Path(__file__).parent / "fixtures/economy/central_bank"
 PDF = make_pdf(
