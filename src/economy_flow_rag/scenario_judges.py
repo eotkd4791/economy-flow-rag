@@ -7,6 +7,7 @@ from typing import Any, Literal, NamedTuple
 from pydantic import BaseModel, ConfigDict, Field
 
 from economy_flow_rag.documents import SourceType
+from economy_flow_rag.market_context import model_text
 
 DISCLAIMER = "인과관계를 뜻하지 않습니다"
 MARKET_BY_PROVIDER = {
@@ -90,7 +91,11 @@ def move_matches(expected: ExpectedMove, actual: dict[str, Any]) -> bool:
 def judge(
     case: ScenarioCase, response: dict[str, Any], sources: dict[str, Source]
 ) -> dict[str, bool | None]:
-    """One verdict per check; None marks a check the case does not ask for."""
+    """One verdict per check; None marks a check the case does not ask for.
+
+    `facts_ok` reads only what the model wrote. `disclaimer_ok` reads the whole answer on
+    purpose: the server appends that text, so it checks the text is present, not the model.
+    """
     cited = {citation["source_url"] for citation in response["citations"]}
     known = [sources[url] for url in cited if url in sources]
     kinds = {source.source_type for source in known}
@@ -101,7 +106,7 @@ def judge(
         "cited_urls_ok": set(case.expected_source_urls) <= cited
         if case.expected_source_urls
         else None,
-        "facts_ok": all(fact in response["answer"] for fact in case.answer_facts)
+        "facts_ok": all(fact in model_text(response["answer"]) for fact in case.answer_facts)
         if case.answer_facts
         else None,
         "source_mix_ok": len(kinds) >= case.min_source_types and set(case.markets) <= markets

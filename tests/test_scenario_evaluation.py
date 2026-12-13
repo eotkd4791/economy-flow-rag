@@ -11,6 +11,7 @@ from pydantic import TypeAdapter
 from economy_flow_rag.documents import normalize_url
 from economy_flow_rag.domain import Evidence, HistoryMessage
 from economy_flow_rag.gemini import GenerationError, GenerationQuota, GenerationRejected
+from economy_flow_rag.market_context import MOVES_HEADING
 from economy_flow_rag.models import AnswerDraft, CitationDraft, Preferences
 from economy_flow_rag.scenario_evaluation import (
     evaluate_scenarios,
@@ -90,6 +91,8 @@ def test_every_judge_has_a_failing_case() -> None:
     for name, bad in broken.items():
         verdicts = judge(case, bad, SOURCES)
         assert verdicts[name] is False and not passed(verdicts), name
+    appended = response([BOK, FED, FX], f"기준금리 2.5% 유지\n\n{MOVES_HEADING}\n- 환율 1,480원")
+    assert judge(case, appended, SOURCES)["facts_ok"] is False
     one_type = {BOK: Source("central_bank", "KR"), FED: Source("central_bank", "US")}
     assert judge(case, good, one_type)["source_mix_ok"] is False
     one_market = {**SOURCES, FED: Source("central_bank", None)}
@@ -123,6 +126,10 @@ def test_moves_are_compared_exactly_after_rounding() -> None:
     unavailable = [{**exact[0], "return_pct": None}, *exact[1:]]
     assert judge(case, {**good, "market_moves": unavailable}, SOURCES)["moves_ok"] is False
     assert judge(case, {**good, "answer": "평균과 표본"}, SOURCES)["disclaimer_ok"] is False
+    assert judge(case, {**good, "answer": f"평균\n\n{MOVES_HEADING}\n- 표본"}, SOURCES) == {
+        **judge(case, good, SOURCES),
+        "facts_ok": False,
+    }
     assert rounded("1.005") == Decimal("1.01") and rounded("-0.005") == Decimal("-0.01")
 
 
