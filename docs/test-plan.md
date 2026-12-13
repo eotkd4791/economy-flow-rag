@@ -60,6 +60,23 @@ uv run economy-flow-rag evaluate --fixture data/evaluation-economy.json --output
 
 평가의 기존 `--live`는 수동 사용을 위해 유지하되 경제 RAG 작업과 테스트에서는 실행하지 않는다. 테스트는 네트워크 guard로 실제 Gemini 송신을 차단한다. 로컬 모델 평가는 외부 API 네트워크 허용과 다르며 pytest 밖에서 별도로 수행한다. 외부 데이터 smoke는 미래 수동 명령 `economy-flow-rag collect --source SOURCE_ID --smoke --maximum 1`로만 실행하고 이번에는 실행하지 않는다. 이 명령도 같은 policy 경계를 통과하며 Gemini는 사용하지 않는다.
 
+## 시나리오 평가 (S1–S5, E1–E3)
+
+기능 사례는 [data/evaluation-scenarios.json](../data/evaluation-scenarios.json), 문서·이슈 연결·시세 world는 `tests/fixtures/economy/evaluation/scenario_world.json`이다. world는 기존 `corpus.json`에 문서를 더하고 KRX 일봉(KB금융, SK하이닉스, KOSPI)과 휴장일(설 연휴 2/16–18, 3/2)을 정의한다. 시세는 주요 날짜만 값을 정하고 나머지는 평평한 synthetic이다(provenance.json). 사례의 `expected_moves`는 world의 종가에서 손으로 계산했고 `compute_moves`로 만들지 않았다. 예: SK하이닉스 FOMC(2026-01) 1거래일은 C0(1/28)=210,000, C1(1/29)=213,000이라 (213,000/210,000−1)×100=1.4286→1.43%, KOSPI 2,500→2,510이라 0.40%, 초과 1.4286−0.40=1.0286→1.03%p다.
+
+```bash
+# pytest(fake generator, 네트워크 차단): judge 단위 테스트와 fixture 정합성, 사례 2건 end-to-end(oracle 일치), 한도·거절 중단, schema 삭제
+uv run pytest -q tests/test_scenario_evaluation.py
+# 로컬 모델 서버만 켠 dry run: 검색까지만 실행하고 판정하지 않는다(measurement_status=retrieval_only)
+uv run economy-flow-rag evaluate-scenarios --output data/evaluation-results-scenarios.json
+# 실제 Gemini 기준선(무료 등급, 사례는 순차 실행): GEMINI_API_KEY 필요
+uv run economy-flow-rag evaluate-scenarios --live --output data/evaluation-results-scenarios.json
+```
+
+runner는 `settings.database_url` 안에 `scenario_<hex>` schema를 만들어 migrate, 문서 색인(로컬 임베딩), 시세·이슈 저장을 하고 사례의 턴을 같은 thread에서 `build_workflow`로 실행한 뒤 schema를 지운다(실패해도). 결과 파일은 사례마다 갱신하며 끝나기 전에는 `complete:false`다. Gemini가 429·5xx로 재시도를 마치면 남은 사례를 `not_measured`로 표시하고 멈추고, 키 누락·거절도 우회 없이 멈춘다. 그 밖의 생성 오류는 그 사례를 `error`로 기록하고 계속한다. 임베딩 서버가 없으면 `not_measured`다.
+
+한계: world는 `as_of`로 필터되지 않아 사례 시점보다 늦은 문서(예: 2/11 CPI)도 검색 후보다. 상대 시점 기능이 생기면 `as_of`로 걸러야 한다. S1의 "새 소식과 배경을 섞지 않음"은 새 소식 문서를 모두 인용했는지로만 판정하고 구간 구분 자체는 사람이 본다.
+
 ## 구현 전 기준선
 
 현재 `tests/test_api.py`와 `tests/test_ingestion.py`는 TEST_DATABASE_URL 없으면 skip한다. 현재 check.sh는 skip 0을 강제하지 않으며 전역 네트워크 차단 fixture도 없다. 따라서 새 검증 규칙을 먼저 도입한다. 계획 단계에서는 애플리케이션 테스트 완료를 주장하지 않고 문서 정합성과 코드 읽기 증거만 검증한다.

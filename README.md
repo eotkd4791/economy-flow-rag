@@ -171,6 +171,17 @@ uv run economy-flow-rag evaluate --live --maximum 1 --output data/evaluation-res
 
 `check.sh`는 Ruff lint·format, Pyright 타입 검사, pytest, 패키지 빌드, migration 포함 여부를 검사한다. DB 테스트는 무작위 schema에서 실행하고 끝에 그 schema만 지운다. `TEST_DATABASE_URL`이 없거나 skip된 테스트가 있으면 실패한다. 테스트는 외부 네트워크를 막고 테스트 DB(loopback:55432)만 허용하며, Gemini는 fake로 대체한다. fake 응답은 실호출 품질의 증거가 아니다.
 
+시나리오 평가(S1–S5)는 날짜를 고정한 fixture에 실제 workflow를 돌리고 코드로만 채점한다. 임시 schema를 만들고 끝나면 지우며, `--live` 없이는 검색까지만 실행한다. `--live`는 실제 Gemini를 순차 호출한다(무료 등급이며 429면 남은 사례를 미측정으로 두고 멈춘다).
+
+```bash
+uv run economy-flow-rag evaluate-scenarios --output data/evaluation-results-scenarios.json          # 검색만
+uv run economy-flow-rag evaluate-scenarios --live --output data/evaluation-results-scenarios.json   # Gemini 실호출
+```
+
+결과: 측정 전
+
+S1·S4는 기능이 없어 실패가 예상된다. 사례와 판정은 [명세](docs/spec.md)의 "사용자 시나리오와 평가"와 [테스트 계획](docs/test-plan.md)에 있다.
+
 기본 `evaluate`는 로컬 검색만 평가하고, `--live`만 Gemini 생성까지 호출한다. 전체 live 평가는 `--maximum`을 생략한다. 평가셋은 [data/evaluation-economy.json](data/evaluation-economy.json)(17건)이다. 지표는 관련 원문 기준 Recall@5·MRR이며, 발췌와 숫자·단위·전망 여부는 원본과 함께 사람이 판독한다. 부분 실행 결과는 `complete:false`이며 서비스 오류를 근거 부족 답변으로 바꾸지 않는다.
 
 ## 7. 장애와 복구
