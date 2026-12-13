@@ -30,5 +30,8 @@ for wheel in Path('dist').glob('*.whl'):
         for migration in Path('migrations').glob('*.sql'):
             if f'economy_flow_rag/migrations/{migration.name}' not in names:
                 raise SystemExit(f'Wheel does not include {migration.name}')
-print({'dist_bytes': size, 'wheel_migrations': 'present'})
+        for asset in Path('src/economy_flow_rag/web').glob('*'):
+            if f'economy_flow_rag/web/{asset.name}' not in names:
+                raise SystemExit(f'Wheel does not include web/{asset.name}')
+print({'dist_bytes': size, 'wheel_migrations': 'present', 'wheel_web': 'present'})
 PY

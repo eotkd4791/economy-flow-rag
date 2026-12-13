@@ -1,9 +1,21 @@
+from pathlib import Path
+
 from fastapi import FastAPI, Request
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict
 from starlette.responses import Response
 
 from economy_flow_rag.api_http import SESSION_COOKIE, AuthenticationError, user_for_token
 from economy_flow_rag.settings import Settings
+
+WEB_DIR = Path(__file__).parent / "web"
+PAGE_HEADERS = {
+    "Content-Security-Policy": (
+        "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+    ),
+    "X-Content-Type-Options": "nosniff",
+}
 
 
 class SessionInput(BaseModel):
@@ -12,6 +24,12 @@ class SessionInput(BaseModel):
 
 
 def register_web(app: FastAPI, config: Settings) -> None:
+    @app.get("/", include_in_schema=False)
+    async def index() -> FileResponse:
+        return FileResponse(WEB_DIR / "index.html", headers=PAGE_HEADERS)
+
+    app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
+
     @app.post("/session", status_code=204, include_in_schema=False)
     async def create_session(body: SessionInput, request: Request) -> Response:
         if not user_for_token(config, body.token):
