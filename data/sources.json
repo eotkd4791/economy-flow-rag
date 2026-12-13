@@ -1,10 +1,10 @@
 {
   "dart": {
-    "policy": {"allowed_hosts": ["opendart.fss.or.kr"], "terms": "unverified"},
+    "policy": {"allowed_hosts": ["opendart.fss.or.kr"], "terms": "allowed"},
     "corp_codes": ["00126380", "00164779"]
   },
   "edgar": {
-    "policy": {"allowed_hosts": ["data.sec.gov", "www.sec.gov"], "terms": "unverified"},
+    "policy": {"allowed_hosts": ["data.sec.gov", "www.sec.gov"], "terms": "allowed"},
     "companies": {"AAPL": 320193, "NVDA": 1045810}
   },
   "ecos": {
@@ -12,12 +12,12 @@
     "series": []
   },
   "fred": {
-    "policy": {"allowed_hosts": ["api.stlouisfed.org"], "terms": "unverified"},
+    "policy": {"allowed_hosts": ["api.stlouisfed.org"], "terms": "allowed"},
     "series": ["CPIAUCSL", "UNRATE", "FEDFUNDS"]
   },
   "central_banks": [
     {
-      "policy": {"allowed_hosts": ["www.federalreserve.gov"], "terms": "unverified"},
+      "policy": {"allowed_hosts": ["www.federalreserve.gov"], "terms": "allowed"},
       "bank": {
         "provider": "fed",
         "publisher": "Federal Reserve",

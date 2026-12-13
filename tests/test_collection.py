@@ -92,10 +92,12 @@ def collector(dsn: str, today: date = date(2026, 1, 31), **keys: str) -> Collect
     )
 
 
-def test_shipped_config_is_unverified_and_rejects_blocked_domains() -> None:
+def test_shipped_config_allows_only_reviewed_sources_and_rejects_blocked_domains() -> None:
     config = CollectionConfig.model_validate(SHIPPED)
-    assert config.dart.policy.terms == "unverified"
-    assert all(item.policy.terms == "unverified" for item in config.prices)
+    reviewed = [config.dart, config.edgar, config.fred, *config.central_banks[:1]]
+    assert all(item.policy.terms == "allowed" for item in reviewed)
+    rest = [config.ecos, *config.central_banks[1:], *config.brokers, *config.prices]
+    assert all(item.policy.terms == "unverified" for item in rest)
     blocked = json.loads(json.dumps(SHIPPED))
     blocked["edgar"]["policy"]["allowed_hosts"] = ["seekingalpha.com"]
     with pytest.raises(ValidationError, match="manual"):

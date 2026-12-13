@@ -128,7 +128,7 @@ uv run economy-flow-rag collect-link URL --metadata metadata.json
 uv run economy-flow-rag schedule --output ~/Library/LaunchAgents/dev.holali.economy-flow-rag.collect.plist
 ```
 
-**[data/sources.json](data/sources.json)의 모든 출처가 `terms: "unverified"`라서 그대로 실행하면 아무것도 수집하지 않고 skip한다.** 각 사이트의 이용약관과 robots.txt를 직접 확인한 출처만 `"allowed"`로 바꾼다. API 키와 SEC 연락처는 `.env`의 `DART_API_KEY`, `ECOS_API_KEY`, `FRED_API_KEY`, `SEC_USER_AGENT`에 넣는다.
+[data/sources.json](data/sources.json)에서 `terms: "allowed"`인 출처(DART, SEC EDGAR, FRED, Fed)만 수집하고 나머지는 skip한다. 근거는 [ADR 0004](docs/adr/0004-multi-source-policy-market-data.md)의 live 활성화 기록에 있다. 새 출처는 이용약관과 robots.txt를 직접 확인한 뒤에만 `"allowed"`로 바꾼다. 시세 provider는 KRX 로그인 요구와 Yahoo robots 금지로 아직 꺼져 있어 등락률은 unavailable로 나온다. API 키와 SEC 연락처는 `.env`의 `DART_API_KEY`, `ECOS_API_KEY`, `FRED_API_KEY`, `SEC_USER_AGENT`에 넣는다.
 
 - ECOS `series`는 비어 있다. 통계표·항목 code와 기간별 실제 발표일(`releases`)을 확인해 넣어야 하며, 발표일이 없는 관측치는 저장하지 않는다.
 - 한국은행 보고서의 `listing_url`·`link_pattern`은 확인 전 자리표시자다.
@@ -175,7 +175,7 @@ uv run economy-flow-rag recover THREAD_ID REQUEST_ID --user alice
 패키지·CLI·DB 이름이 `stock_rag`/`stock-rag`에서 `economy_flow_rag`/`economy-flow-rag`로 바뀌었다. 기존 DB volume의 데이터는 새 DB로 넘어가지 않는다.
 
 ```bash
-docker compose -p stock-report-rag stop db    # 55432 포트를 쓰는 이전 DB 컨테이너 중지
+scripts/compose.sh -p stock-report-rag stop db    # 55432 포트를 쓰는 이전 DB 컨테이너 중지
 uv sync --frozen
 scripts/compose.sh up -d db
 uv run economy-flow-rag init

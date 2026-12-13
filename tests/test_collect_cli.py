@@ -50,17 +50,20 @@ async def invoke(*arguments: str) -> Result:
     return await asyncio.to_thread(CliRunner().invoke, cli.app, list(arguments))
 
 
-async def test_shipped_config_runs_every_source_and_sends_nothing(seen: list[str]) -> None:
+async def test_shipped_config_without_keys_reaches_only_the_keyless_reviewed_source(
+    seen: list[str],
+) -> None:
     result = await invoke("collect", "--config", str(ROOT / "data/sources.json"))
     assert result.exit_code == 0, result.output
     report = json.loads(result.stdout[result.stdout.index("{") :])
-    assert report["summary"] == {"success": 0, "failed": 0, "skip": 9}
+    assert report["summary"] == {"success": 1, "failed": 0, "skip": 8}
     assert {item["reason"] for item in report["sources"]} == {
+        None,
         "missing_key",
         "missing_user_agent",
         "policy_unverified",
     }
-    assert seen == []
+    assert {url.split("/")[2] for url in seen} == {"www.federalreserve.gov"}
 
 
 async def test_failed_source_exits_one_and_others_still_run(

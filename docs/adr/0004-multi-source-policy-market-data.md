@@ -10,7 +10,7 @@
 
 ## 정책 실행 규칙
 
-도메인 기본 최소 간격은 1초(프로젝트 보수적 설정)이며 공식 제한·robots Crawl-delay·설정값 중 가장 긴 간격을 적용한다. SEC 호스트들은 동일 limiter 그룹으로 묶는다. 재시도·pagination·redirect·robots 요청도 예산에 포함한다. 429 Retry-After를 지키고 최대 2회만 재시도하며 401/403·DART quota 오류는 우회하지 않는다. robots는 호스트별 run당 한 번 가져오며 최대 24시간 캐시, timeout/5xx/파싱 실패/401/403은 fail closed, 404는 robots 규칙 없음으로 처리하되 terms 검토는 여전히 필수다.
+도메인 기본 최소 간격은 1초(프로젝트 보수적 설정)이며 공식 제한·robots Crawl-delay·설정값 중 가장 긴 간격을 적용한다. SEC 호스트들은 동일 limiter 그룹으로 묶는다. 재시도·pagination·redirect·robots 요청도 예산에 포함한다. 429 Retry-After를 지키고 최대 2회만 재시도하며 401/403·DART quota 오류는 우회하지 않는다. robots는 호스트별 run당 한 번 가져오며 최대 24시간 캐시, timeout/5xx/파싱 실패/401/403은 fail closed, 404는 robots 규칙 없음으로 처리하되 terms 검토는 여전히 필수다. robots 요청의 redirect는 RFC 9309에 따라 같은 host 안에서 최대 5회 따라가고, 최종 응답을 같은 규칙으로 판정한다. 다른 host로 가거나 상한을 넘으면 fail closed다. 2026-12-13 DART가 `/robots.txt`를 `/error.html`(200 HTML)로 302 보내 robots_unavailable로 항상 skip되던 문제를 이 규칙으로 고쳤다. HTML 본문에는 robots 그룹이 없으므로 규칙 없음과 같다.
 
 공식 HTTPS host만 자동 등록하며 redirect마다 host·경로·정책을 다시 검사한다. 수동 URL은 public IP만 허용하고 DNS 재해석·redirect 시 private/loopback/link-local·credential URL을 거부한다. 크기/시간/redirect 상한과 PDF magic 검사를 기존 경로에서 유지한다. DART ZIP은 경로 탈출·압축 해제 크기·entry 수를 제한하고 XML 외부 entity를 막는다.
 
@@ -33,6 +33,19 @@
 | [FinanceDataReader](https://github.com/FinanceData/FinanceDataReader), [pykrx](https://github.com/sharebook-kr/pykrx) | 설치명 finance-datareader, pykrx와 시장 데이터 접근 라이브러리 존재 확인. | KRX/Naver 등 실제 upstream 정책·rate·Python 조합은 unverified. 라이브러리 라이선스가 데이터 사용권을 대신하지 않는다. |
 | [yfinance](https://github.com/ranaroussi/yfinance) | 설치명 yfinance, 교육/연구 목적·개인 사용 안내, 자동 조정 기본값 안내 확인. auto_adjust=False를 명시한다. | Yahoo 약관·robots·안정된 quota·HTTP session 주입 가능 버전은 unverified. 내부 native transport도 정책 검증 대상. |
 | 하나증권 및 다른 국내 증권사 | 기존 data/reports.json 원본 경로를 보존하고 provider별 registry로 일반화한다. | 현재 robots·이용약관·자동 discovery 허용 범위 unverified. 수동 manifest URL이라도 자동 run에서는 정책 검사한다. |
+
+## live 활성화 기록 (2026-12-13)
+
+약관 원문과 robots를 다시 확인하고 `data/sources.json`의 terms를 `allowed`로 바꾼 출처다. 나머지(ECOS, BOK, 하나증권)는 `unverified`로 남긴다.
+
+| 출처 | 근거 |
+| --- | --- |
+| SEC EDGAR | 공개 정보는 허가 없이 복사·배포 가능, 10 requests/sec, 연락처 User-Agent 필수([privacy](https://www.sec.gov/privacy), [accessing EDGAR data](https://www.sec.gov/os/accessing-edgar-data)). www robots는 `/Archives`를 막지 않고 data.sec.gov robots는 404다. |
+| FRED | API key로 자동 접근 허용, 비보증 고지 필수([terms](https://fred.stlouisfed.org/docs/api/terms_of_use.html)). 설정한 CPIAUCSL·UNRATE·FEDFUNDS는 BLS·연준 자료로 제3자 저작권 표시가 없다. api.stlouisfed.org robots는 전체 허용, Crawl-delay 2초. |
+| Fed | 연준 정보는 public domain, 출처 표기 요청([disclaimer](https://www.federalreserve.gov/disclaimer.htm)). robots 404. |
+| DART | 개인·기업 누구나 이용 가능, 인증키 공유 금지, 이용량 제한 존재([terms](https://opendart.fss.or.kr/intro/terms.do)). 저장·재배포 조항은 없어 원문은 로컬 검색용으로만 쓴다. |
+
+시세는 로컬 학습용으로만 켜고 공개 화면에는 계산된 등락률만 싣기로 했지만, 지원하는 provider가 모두 막혀 `unverified`로 되돌렸다. pykrx 1.2와 FinanceDataReader의 KRX 경로는 KRX 로그인(`KRX_ID`/`KRX_PW`)을 요구하고, 로그인 수집은 하지 않는다. yfinance와 FinanceDataReader의 미국·S&P 500 경로는 `query2.finance.yahoo.com/v8/finance/chart`를 부르는데 Yahoo robots.txt가 이 경로를 금지한다. 그동안 등락률은 unavailable로 표시된다. 로그인 없이 약관과 robots를 지키는 시세 출처를 찾으면 다시 연다.
 
 ## 남은 확인 사항
 
