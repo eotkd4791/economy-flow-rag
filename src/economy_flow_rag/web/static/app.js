@@ -330,6 +330,7 @@ async function start() {
   }
   $("empty").hidden = true;
   if (result.code === "NOT_FOUND") {
+    setThread(null);
     showError("이 대화를 찾을 수 없습니다. 삭제되었거나 다른 계정의 대화일 수 있습니다.", [
       ["새 대화 시작", () => resetThread()],
     ]);
@@ -365,7 +366,11 @@ async function login(event) {
 }
 
 async function logout() {
-  await api("DELETE", "/session");
+  const result = await api("DELETE", "/session");
+  if (!result.ok) {
+    showError("로그아웃하지 못했습니다. 연결을 확인한 뒤 다시 시도하세요.", [["다시 시도", logout]]);
+    return;
+  }
   $("log").replaceChildren();
   $("question").value = "";
   showLogin();
