@@ -54,7 +54,7 @@ Successfully built dist/stock_report_rag-0.1.0-py3-none-any.whl
 | --- | --- |
 | D1 | spec · ADR 0004 · test-plan · plan |
 | D2 | `test_documents.py`, `test_document_ingestion.py` |
-| D3 | `test_sources_{dart,edgar,ecos,fred,central_bank,brokerage,manual}.py` |
+| D3 | `test_sources_{dart,edgar,ecos,fred,central_bank,manual}.py` |
 | D4 | `test_collection_policy.py`, `test_policy_transport.py` |
 | D5 | `test_market_data.py`, `test_macro_data.py`, `test_market_providers.py` |
 | D6 | `test_issues.py`, `test_issue_returns.py`(손계산 8/−15/10%p) |
@@ -74,11 +74,11 @@ Successfully built dist/stock_report_rag-0.1.0-py3-none-any.whl
 | 사례에 지정한 출처·종목·날짜 필터 | 1.00 | 1.00 |
 | 필터 제거 | 1.00 | 0.93 |
 
-아래 값은 수정 전 HEAD `21bbc49`에서 측정했다. 문서가 14건뿐이라 Recall@5는 변별력이 낮다. 실제 코퍼스의 교차 언어 품질을 뜻하지 않는다. 기존 19개 사례는 원본 PDF를 내려받지 않아 이번에는 다시 측정하지 않았다.
+아래 값은 수정 전 HEAD `21bbc49`에서 측정했다. 문서가 14건뿐이라 Recall@5는 변별력이 낮다. 실제 코퍼스의 교차 언어 품질을 뜻하지 않는다. 제거한 PDF 경로의 19개 사례는 이번에 다시 측정하지 않았다.
 
 ### 검증하지 않은 것과 알려진 한계
 
-- DART·EDGAR·ECOS·FRED·중앙은행·증권사·시세의 실제 응답 호환성. 특히 ECOS 경로·code, DART XML, 한국은행 게시판 URL은 미확인이다.
+- DART·EDGAR·ECOS·FRED·중앙은행·시세의 실제 응답 호환성. 특히 ECOS 경로·code, DART XML, 한국은행 게시판 URL은 미확인이다.
 - 각 사이트의 이용약관·robots. 배포 설정은 전부 `unverified`다.
 - 시세 라이브러리 내부 요청은 개별 정책 검사를 받지 않는다. FinanceDataReader `KRX:` 비수정 가격 여부, yfinance의 분할 조정 동작은 실데이터로 확인하지 않았다.
 - 수동 링크의 IP 고정은 fake transport로 확인했다. 실제 TLS handshake는 시험하지 않았고, HTTPS proxy 환경에서는 인증서 검증이 실패한다.
@@ -89,7 +89,7 @@ Successfully built dist/stock_report_rag-0.1.0-py3-none-any.whl
 
 ## PDF 리포트 Q&A (2026-11-16, 이전 기록)
 
-확장 전 구현의 실측이며 이번에 다시 실행하지 않았다.
+확장 전 구현의 실측이며 다시 실행하지 않았다. 이 경로는 ADR 0005로 제거했으므로 아래 수치는 제거 전 기록이다.
 
 - llama.cpp 0.9.0, PostgreSQL 17.12, pgvector/pgvector:pg17. QMD GGUF 두 파일은 SHA-256 검증 후 읽기 전용으로 재사용했다.
 - 원본 PDF 3건에서 118개 청크 수집. 19개 사례 중 정답 페이지가 있는 15개 질문에서 Recall@5 1.00, MRR 0.8556.

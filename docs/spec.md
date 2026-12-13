@@ -1,12 +1,12 @@
 # 한·미 경제 흐름 RAG 명세
 
-상태: 2026-12-11 구현 완료, offline 검증([결과](verification.md)). 이 문서는 확정된 D1–D13을 구현자에게 전달한다. 계획 커밋은 제품 완료를 뜻하지 않는다. 기존 구현 설명은 `design.md`, 이번 변경의 기술 설계는 `economy-design.md`, 결정은 ADR 0004, 실행 순서는 `plan.md`, 증거 요구사항은 `test-plan.md`를 따른다.
+상태: 2026-12-11 구현 완료, offline 검증([결과](verification.md)). 이 문서는 확정된 D1–D13을 구현자에게 전달한다. 계획 커밋은 제품 완료를 뜻하지 않는다. 기존 구현 설명은 `design.md`, 이번 변경의 기술 설계는 `economy-design.md`, 결정은 ADR 0004·0005, 실행 순서는 `plan.md`, 증거 요구사항은 `test-plan.md`를 따른다.
 
 ## 목표와 범위
 
-하나증권 PDF 3건 중심 검색을 공시·중앙은행·정부 공공자료 중심의 한·미 경제 흐름 검색으로 확장한다. 본문은 원본 URL과 함께 로컬 PostgreSQL에 검색용으로 저장하며 외부 재배포하지 않는다. 공부용 프로젝트이며 검증 범위는 축소하지 않는다.
+공시·중앙은행·정부 공공자료 중심의 한·미 경제 흐름 검색이다. 처음 만든 PDF 리포트 중심 검색은 ADR 0005로 제거했다. 본문은 원본 URL과 함께 로컬 PostgreSQL에 검색용으로 저장하며 외부 재배포하지 않는다. 공부용 프로젝트이며 검증 범위는 축소하지 않는다.
 
-자동 출처는 DART, SEC EDGAR, ECOS(금리·물가·환율·주택가격), FRED, 한국은행·Fed PDF/HTML, 국내 증권사 공개 PDF다. 하나증권 manifest·추출 경로는 유지한다. 한국 일별 시세(종목·KOSPI)는 금융위원회 공공데이터 API, 미국은 yfinance로 받는다. yfinance만 robots 예외이며 근거는 ADR 0004에 있다. pykrx·FinanceDataReader adapter는 남아 있지만 KRX 로그인 요구로 쓰지 않는다. 공급자 지원과 실제 접근 허가는 별개이며 정책 미확인 대상은 skip한다.
+자동 출처는 DART, SEC EDGAR, ECOS(금리·물가·환율·주택가격), FRED, 한국은행·Fed PDF/HTML이다. 한국 일별 시세(종목·KOSPI)는 금융위원회 공공데이터 API, 미국은 yfinance로 받는다. yfinance만 robots 예외이며 근거는 ADR 0004에 있다. pykrx·FinanceDataReader adapter는 남아 있지만 KRX 로그인 요구로 쓰지 않는다. 공급자 지원과 실제 접근 허가는 별개이며 정책 미확인 대상은 skip한다.
 
 x.com, threads.net, threads.com, tossinvest.com, blog.naver.com, seekingalpha.com 및 해당 하위 도메인은 자동 등록·수집을 거부한다. 수동 입력은 사용자가 지정한 URL 한 건만 읽으며 링크 탐색, 로그인·유료벽·접근 차단 우회는 하지 않는다. 수동 모드에도 이용약관과 접근 제한을 적용한다.
 
@@ -15,17 +15,17 @@ x.com, threads.net, threads.com, tossinvest.com, blog.naver.com, seekingalpha.co
 ## 보존할 계약
 
 - 로컬 EmbeddingGemma 768차원·L2 정규화와 Qwen3 reranker, QMD 모델 파일 읽기 전용 재사용을 유지한다. PostgreSQL 키워드·정확 벡터 검색 → RRF 후보 20개 → rerank 최대 5개를 유지한다. 모델 fingerprint가 다른 index는 검색하지 않는다.
-- PDF 페이지·표 제목·단위 보존, 완료된 index만 노출, embedding 실패 시 이전 ready 버전 보존을 유지한다. 신규 문서는 URL+content_sha256로 식별하고 처리 버전은 문서 버전과 분리한다.
-- 기존 PDF citation의 report_id, publisher, published_at, page, source_url, quote를 유지한다. 없는 chunk와 원문에 없는 발췌를 거부하고 정규화 후 4자 미만 발췌도 거부한다. 검증 실패는 한 번 repair 후 insufficient_evidence다. 출처 구조 검증은 의미적 정답 보증이 아니다.
+- 중앙은행 PDF의 페이지 보존, 완료된 index만 노출, embedding 실패 시 이전 ready 버전 보존을 유지한다. 신규 문서는 URL+content_sha256로 식별하고 처리 버전은 문서 버전과 분리한다.
+- 기존 citation의 report_id, publisher, published_at, page, source_url, quote를 유지한다. 없는 chunk와 원문에 없는 발췌를 거부하고 정규화 후 4자 미만 발췌도 거부한다. 검증 실패는 한 번 repair 후 insufficient_evidence다. 출처 구조 검증은 의미적 정답 보증이 아니다.
 - Bearer 인증, 사용자별 소유권(타 사용자 404), 선호 CRUD, 대화 복원, request_id 멱등성, thread lock, pending/failed 복구, 401/404/409/422/503/504 오류, X-Request-ID, 로그 비밀정보 제거를 유지한다.
 - checkpoint의 dict/list/string/빈 dict 표현과 기존 필드 이름을 읽을 수 있어야 한다. 새 필드는 기본값이 있으며 과거 완료 응답은 재생성하지 않는다. API 시작 시 DDL은 하지 않고 `migrate()`와 CLI `init`을 유지한다.
-- 기존 19개 평가 사례와 모든 기존 테스트의 검증 의미를 유지한다. 확장 필드로 OpenAPI가 바뀌면 snapshot만 정확히 재생성한다.
+- 모든 기존 테스트의 검증 의미를 유지한다. 제거한 PDF 경로의 평가 사례 19건은 ADR 0005로 함께 뺐다. 확장 필드로 OpenAPI가 바뀌면 snapshot만 정확히 재생성한다.
 
 ## 문서·정책 계약
 
 문서 입력은 source_url(원본 HTTPS URL), source_type, language(ko/en), published_at(발행일), collected_at(UTC 시각), content_sha256, title, publisher, 본문, instruments 목록을 필수로 갖는다. 거시 문서는 instruments=[]가 유효하지만 필드 생략은 오류다. KRX 코드는 6자리 문자열, 미국 종목은 시장과 ticker를 함께 식별한다. 발행일을 수집일로 추정하지 않으며 원문에 없으면 수동 metadata가 필요하다.
 
-source_type은 dart, edgar, ecos, fred, central_bank, brokerage_pdf, manual_html이다. provider는 bok/fed/hana 등 출처 기관을 별도 식별한다. 본문을 Unicode NFC·LF로 정규화한 UTF-8의 SHA-256을 사용하고 숫자·문장·표를 삭제하지 않는다. 추출된 본문, parser_version, raw_sha256도 남긴다. 같은 URL+같은 본문은 새 행을 만들지 않는다(이전 본문으로 되돌아가면 그 버전을 다시 현재 버전으로 표시), 본문 변경은 새 버전이며 과거 본문·citation은 보존한다. 서로 다른 URL의 같은 본문은 별도 문서다.
+source_type은 dart, edgar, ecos, fred, central_bank, manual_html이다. provider는 bok/fed/sec 등 출처 기관을 별도 식별한다. 본문을 Unicode NFC·LF로 정규화한 UTF-8의 SHA-256을 사용하고 숫자·문장·표를 삭제하지 않는다. 추출된 본문, parser_version, raw_sha256도 남긴다. 같은 URL+같은 본문은 새 행을 만들지 않는다(이전 본문으로 되돌아가면 그 버전을 다시 현재 버전으로 표시), 본문 변경은 새 버전이며 과거 본문·citation은 보존한다. 서로 다른 URL의 같은 본문은 별도 문서다.
 
 매 수집 run에서 호스트별 robots를 확인하고 캐시 유효기간 내에만 재사용한다. terms 검토 기록·robots·도메인 최소 간격·User-Agent를 모든 요청과 redirect에 적용한다. 금지 경로는 skip 로그, 차단 도메인 자동 입력은 reject다. robots/terms 미확인·인증키 없음은 명시적 skip이며 허용으로 해석하지 않는다. 로그에는 비밀 query/path(API 키), 본문을 남기지 않는다. 상세 정책과 검증 근거는 ADR 0004를 따른다.
 
@@ -49,7 +49,7 @@ OHLCV는 종목·공급자·거래일·가격 기준별로 저장한다. 지표�
 | --- | --- |
 | D1 | 한국어 spec·ADR 0004·test-plan·plan이 서로 일치한다. |
 | D2 | 필수 metadata·종목 저장, 누락 거부, URL+해시 중복 방지, 변경 버전·과거 버전 보존. |
-| D3 | DART/EDGAR/ECOS/FRED/중앙은행/증권사 PDF/수동 HTML 각각 저장 fixture 파싱·metadata 검증. |
+| D3 | DART/EDGAR/ECOS/FRED/중앙은행/수동 HTML 각각 저장 fixture 파싱·metadata 검증. |
 | D4 | 자동 수집 전 robots, 금지 경로 skip 로그, 도메인별 최소 간격, 차단 도메인 reject 테스트. |
 | D5 | 일별 OHLCV·단위/주기/발표일 지표 저장, 재수집 멱등성, 휴장·결측 fixture 검증. |
 | D6 | 이슈 날짜·문서·종목 저장, 1/5/20 거래일 수익률·KOSPI/S&P500 대비 초과수익률 손계산 일치. |

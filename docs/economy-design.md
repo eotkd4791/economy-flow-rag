@@ -1,19 +1,18 @@
 # 경제 RAG 확장 기술 설계
 
-상태: 2026-12-11 구현됨. `design.md`는 PDF Q&A의 기본 설계이며 아래가 확장 동작의 설계다.
+상태: 2026-12-11 구현됨. `design.md`는 Q&A의 기본 설계이며 아래가 확장 동작의 설계다. 2026-12-14에 PDF 리포트 경로(`reports`·`report_chunks`·`legacy_document_links`, `ingest` 명령, PDF 리포트 출처 유형)를 ADR 0005로 제거했다. 아래 설명 중 이 경로를 가리키는 부분은 설계 당시의 기록이다.
 
 ## 현재 코드 근거와 확장 위치
 
 | 기존 근거 | 보존·확장 방식 |
 | --- | --- |
 | `src/economy_flow_rag/interfaces.py:8` | Generator/DocumentEmbedder/SearchInference 유지, 수집 SourceAdapter·PolicyTransport·MarketProvider는 소비자별 Protocol 추가. |
-| `src/economy_flow_rag/ingestion.py:23`, `:188` | 하나증권 allowlist·캐시·PDF 추출·atomic publish 보존. 신규 문서 수집은 별도 document_ingestion.py, 기존 경로는 bridge로 통합. |
-| `src/economy_flow_rag/retrieval.py:53` | legacy reports와 새 ready document index를 합쳐 필터 후 RRF/rerank; 이전 처리 fingerprint 호환을 보존. |
+| `src/economy_flow_rag/document_ingestion.py` | 문서 수집의 청크 분할·atomic publish. 제거된 PDF 경로의 `ingestion.py`에서 청크 분할만 옮겨 왔다. |
+| `src/economy_flow_rag/retrieval.py:53` | ready document index를 필터 후 RRF/rerank. |
 | `src/economy_flow_rag/api.py:10`, `api_runtime.py:31` | create_app(generator=..., inference=..., retriever=...) 유지. optional keyword-only market context 의존성 추가 가능, 기존 positional 인자 유지. |
 | `src/economy_flow_rag/database.py:23`, `:106` | migrate() 파일 순서·advisory lock 유지. request hash는 새 기본 필드 때문에 과거 retry가 깨지지 않도록 호환 hash를 검증. |
 | `src/economy_flow_rag/workflow_state.py:82`, `workflow.py:31` | 기존 직렬화·복원 보존, 새 optional 필드는 없는 checkpoint에서도 기본값. |
 | `src/economy_flow_rag/answer_validation.py:19` | chunk/quote 검증 유지, PDF 아닌 위치와 검증된 숫자 문단 추가. |
-| `tests/test_ingestion.py:120` | 현재 테스트가 001 SQL만 직접 읽는다. fixture 정리 커밋에서 migrate()로 바꾸되 기존 assertions 유지. |
 | `scripts/check.sh:4`, `pyproject.toml:48` | uv sync --frozen·Ruff·Pyright·pytest·build 유지, skip 검출·신규 migration 패키징 검사 추가. |
 
 ## 데이터 흐름과 경계
@@ -36,7 +35,7 @@ SourceAdapter는 discover(window)와 parse(payload, metadata)를 분리하며 pa
 - `document_instruments(version_id FK, instrument_id FK, PRIMARY KEY(...))`: instruments=[] 허용, 입력 필드 존재 검증은 Pydantic에서 수행한다.
 - `document_indexes(id uuid PK, version_id FK, processing_version text, status text CHECK ready, UNIQUE(version_id,processing_version))`.
 - `document_chunks(id uuid PK, index_id FK, ordinal int>=0, page int NULL, locator text NOT NULL, content text 길이 1..1800, search_text text, search_vector generated tsvector simple, embedding vector(768), UNIQUE(index_id,ordinal))`: PDF page>0, HTML/XML은 page NULL·section/paragraph locator. GIN search_vector, index/version 발행일·source_type lookup index 추가.
-- `legacy_document_links(report_id uuid PK FK reports, version_id FK document_versions)`: 캐시 PDF로 신규 수집 모델을 채우는 명시적 bridge가 연결한다. 과거 raw PDF sha256를 content_sha256로 거짓 복사하지 않는다. cache 없으면 원본을 정책 경유로 얻거나 bridge skip한다. 기존 reports/chunks는 삭제하지 않는다.
+- `legacy_document_links`: 설계 당시 PDF 리포트 bridge 테이블이었고 `009_drop_legacy_pdf.sql`이 `reports`·`report_chunks`와 함께 삭제했다.
 
 ### 005_market_data.sql
 
@@ -72,9 +71,9 @@ yfinance의 OHLC·Volume은 `auto_adjust=False`여도 분할 조정값이다. �
 
 ## 기존 저장·HTTP 호환성
 
-legacy ingest 호출 signature와 결과 status를 보존한다. 신규 bridge 이후 검색에서는 legacy_document_links가 있고 현재 검색 fingerprint의 ready 대체 index가 존재하는 경우에만 report 중복을 제거하고 새 version을 사용한다. bridge만 있고 embedding이 실패했거나 fingerprint가 다르면 legacy 검색을 유지한다. bridge 전에는 reports도 조회한다. PDF citation은 legacy report/chunk ID를 유지하도록 bridge mapping을 제공하거나 legacy 근거 경로를 유지한다. 과거 저장 응답은 그대로 재생한다.
+과거 저장 응답은 그대로 재생한다. PDF 리포트 경로를 제거한 뒤에도 응답 필드 이름(`report_id`, `page`)은 바꾸지 않는다.
 
-신규 Evidence는 document_version_id/source_type/language/locator/instruments를 optional default로 확장하고 company_code는 nullable로 확장한다. report_id는 신규 문서에서는 version UUID의 호환 별칭, page는 비PDF에서 null, locator는 실제 위치다. 기존 PDF의 page int·ID 값은 바뀌지 않는다. Answer.market_moves는 내부 기본 빈 목록이며 이슈 없는 기존 응답에는 필드를 생략한다. FastAPI response_model_exclude_unset과 serializer의 조건부 필드 추가로 기존 key 집합을 보존한다. 기존 응답이 정확히 재생되어야 하는 경로는 새 기본 필드를 강제로 주입하지 않는다. OpenAPI와 legacy checkpoint fixture를 함께 검증한다.
+신규 Evidence는 document_version_id/source_type/language/locator/instruments를 optional default로 확장하고 company_code는 nullable로 확장한다. report_id는 신규 문서에서는 version UUID의 호환 별칭, page는 비PDF에서 null, locator는 실제 위치다. 저장된 응답의 page int·ID 값은 바뀌지 않는다. Answer.market_moves는 내부 기본 빈 목록이며 이슈 없는 기존 응답에는 필드를 생략한다. FastAPI response_model_exclude_unset과 serializer의 조건부 필드 추가로 기존 key 집합을 보존한다. 기존 응답이 정확히 재생되어야 하는 경로는 새 기본 필드를 강제로 주입하지 않는다. OpenAPI와 legacy checkpoint fixture를 함께 검증한다.
 
 request hash: 새 필터가 전부 기본값이면 기존 5개 필드 직렬화 순서와 null 포함 방식을 그대로 hash한다. 새 필터가 있으면 versioned canonical payload를 hash한다. 기존 완료/pending request의 같은 입력 retry가 409로 바뀌지 않아야 한다. 새 필터 변경은 409다. 회복·thread lock 순서는 바꾸지 않는다.
 

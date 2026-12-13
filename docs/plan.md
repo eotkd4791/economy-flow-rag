@@ -84,11 +84,11 @@ API 경계 commit 20·22·23은 파일 수가 많지만 계약·직렬화·OpenA
 - 추가 검증: 양 기관·양 형식·발행일·정책 skip. 위 focused 명령과 전체 gate를 통과한다.
 - 진척 기준: D3 D4.
 
-## 11. feat(sources): generalize brokerage PDF collection
+## 11. feat(sources): generalize PDF report collection
 
-- [x] 목적/수용 조건: 기존 하나 경로 유지·다른 증권사 registry·legacy bridge를 추가한다.
-- 파일: `src/stock_rag/sources/brokerage.py`, `src/stock_rag/document_ingestion.py`, `tests/test_sources_brokerage.py`, `tests/fixtures/economy/brokerage/`
-- 추가 검증: 기존 PDF/crop·ID·중복 bridge·원문 없으면 skip. 위 focused 명령과 전체 gate를 통과한다.
+- [x] 목적/수용 조건: PDF 리포트 수집을 일반화하고 legacy bridge를 추가했다. 이 경로는 이후 ADR 0005로 제거했다.
+- 파일: `src/stock_rag/document_ingestion.py` (제거된 PDF 경로의 파일은 git 이력에 있다)
+- 추가 검증: 제거 전에 기존 PDF/crop·ID·중복 bridge·원문 없으면 skip을 확인했다.
 - 진척 기준: D2 D3.
 
 **Checkpoint:** 앞 단계의 수용 조건·전체 gate 결과와 spec/ADR 일치를 확인하고 다음 단계로 진행한다. 실제 live 미검증을 fixture 통과로 대체 보고하지 않는다.
@@ -183,7 +183,7 @@ API 경계 commit 20·22·23은 파일 수가 많지만 계약·직렬화·OpenA
 
 ## 24. test(evaluation): cover cross-language economic questions
 
-- [x] 목적/수용 조건: 19개 유지+14개 확장·정답 출처·로컬 측정 상태를 제공한다. 수동 --live 경로는 유지하고 이번에는 실행하지 않는다.
+- [x] 목적/수용 조건: 14개 이상 확장·정답 출처·로컬 측정 상태를 제공한다. 수동 --live 경로는 유지하고 이번에는 실행하지 않는다.
 - 파일: `data/evaluation-economy.json`, `src/stock_rag/evaluation.py`, `src/stock_rag/cli.py`, `tests/test_evaluation.py`, `tests/fixtures/economy/evaluation/`
 - 추가 검증: 교차 언어·정답 위치·미측정. 위 focused 명령과 전체 gate를 통과한다.
 - 진척 기준: D7 D10.
