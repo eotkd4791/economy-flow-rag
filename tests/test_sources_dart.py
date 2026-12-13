@@ -57,10 +57,19 @@ def test_empty_result_quota_and_errors_are_not_documents() -> None:
     [
         b"not a zip",
         archive("../escape.xml"),
-        archive(content=b"<DOCUMENT><P>broken</DOCUMENT>"),
-        archive(content=b'<!DOCTYPE d [<!ENTITY a "aaaa">]><DOCUMENT>&a;</DOCUMENT>'),
     ],
 )
 def test_unsafe_or_broken_archives_are_rejected(payload: bytes) -> None:
     with pytest.raises(SourceError):
         parse_document(payload)
+
+
+def test_real_world_markup_parses_without_expanding_entities() -> None:
+    sgml = "<DOCUMENT><TITLE>1. 개요</TITLE><P>매출 R&D 증가<P>둘째</DOCUMENT>".encode()
+    assert [item.text for item in parse_document(archive(content=sgml))] == [
+        "1. 개요\n매출 R&D 증가\n둘째"
+    ]
+    html = "<html><head><title>창</title><style>p{}</style></head><body>공시 본문</body>".encode()
+    assert [item.text for item in parse_document(archive(content=html))] == ["공시 본문"]
+    entity = b'<!DOCTYPE d [<!ENTITY a "aaaa">]><DOCUMENT>&a;</DOCUMENT>'
+    assert "aaaa" not in parse_document(archive(content=entity))[0].text

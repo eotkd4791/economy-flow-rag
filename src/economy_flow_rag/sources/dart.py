@@ -1,15 +1,15 @@
-"""OpenDART: list.json search, then document.xml (a ZIP of XML) per filing."""
+"""OpenDART: list.json search, then document.xml (a ZIP of SGML-like XML or HTML) per filing."""
 
 import io
 import json
+import warnings
 import zipfile
 from datetime import date, datetime
 from typing import Any
 from urllib.parse import urlencode
-from xml.etree.ElementTree import ParseError
 
-from defusedxml import ElementTree
-from defusedxml.common import DefusedXmlException
+from bs4 import BeautifulSoup, XMLParsedAsHTMLWarning
+from bs4.element import NavigableString
 
 from economy_flow_rag.collection_policy import PolicySkip
 from economy_flow_rag.documents import DocumentInput, Instrument, Section
@@ -41,6 +41,10 @@ def parse_list(raw: bytes) -> tuple[list[dict[str, str]], int]:
 
 
 def parse_document(raw: bytes) -> list[Section]:
+    """Real filings are not well-formed XML (unclosed tags, bare "&") and some are HTML.
+
+    html.parser reads both and never expands DTD entities.
+    """
     try:
         archive = zipfile.ZipFile(io.BytesIO(raw))
     except zipfile.BadZipFile:
@@ -59,19 +63,20 @@ def parse_document(raw: bytes) -> list[Section]:
         if not documents:
             raise SourceError("DART archive has no XML document")
         content = archive.read(documents[0])
-    try:
-        root = ElementTree.fromstring(content, forbid_dtd=True)
-    except (ParseError, DefusedXmlException):
-        raise SourceError("DART XML could not be parsed safely") from None
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", XMLParsedAsHTMLWarning)
+        soup = BeautifulSoup(content, "html.parser")
+    for tag in soup(["head", "script", "style"]):
+        tag.decompose()
     groups: list[tuple[str, list[str]]] = [("본문", [])]
-    for element in root.iter():
-        text = (element.text or "").strip()
-        if element.tag.upper() == "TITLE" and text:
+    for node in soup.find_all(string=True):
+        text = node.strip()
+        if type(node) is not NavigableString or not text:
+            continue
+        if node.parent is not None and node.parent.name == "title":
             groups.append((text, [text]))
-        elif text:
+        else:
             groups[-1][1].append(text)
-        if tail := (element.tail or "").strip():
-            groups[-1][1].append(tail)
     return [
         Section(locator=f"section {number}: {title[:80]}", text="\n".join(lines))
         for number, (title, lines) in enumerate((item for item in groups if item[1]), 1)
