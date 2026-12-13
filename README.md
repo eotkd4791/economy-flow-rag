@@ -4,6 +4,8 @@
 
 한·미 경제 흐름을 묻고 답하는 RAG다. DART·EDGAR 공시, ECOS·FRED 통계, 한국은행·Fed 결정문, 사용자가 넣은 링크를 근거로 답한다. 답변에는 실제 검색 원문에 있는지 검증한 인용이 붙는다. 이슈 전후의 주가·지수 등락은 모델이 아니라 서버가 저장된 시세로 계산해 붙인다. 후속 질문과 사용자가 명시한 설명 선호를 기억한다.
 
+![웹 대화 화면 데모: 토큰 로그인, FOMC 질문, 삼성전자 잠정실적 질문과 이슈 전후 등락 표, 투자 조언 거절](docs/demo/demo.gif)
+
 공부용 로컬 프로젝트다. 실행을 준비한 뒤 [60분 코드 학습](docs/learn-60-minutes.md)을 따라가거나, 추상적인 역할부터 보려면 [계약부터 읽는 순서](docs/code-reading.md)를 읽는다.
 
 ## 무엇을 하고 무엇을 하지 않나
@@ -11,7 +13,7 @@
 | 한다 | 하지 않는다 |
 | --- | --- |
 | 공시·통계·중앙은행 자료·수동 링크 수집과 버전 관리 | 언론사 뉴스 수집 (아직 없음. 정부 보도자료·Guardian API가 후보) |
-| 키워드+벡터 하이브리드 검색, 로컬 리랭킹, 원문 인용 검증 | 웹 UI, 클라우드 배포 |
+| 키워드+벡터 하이브리드 검색, 로컬 리랭킹, 원문 인용 검증 | 클라우드 배포 (웹 화면은 로컬 전용) |
 | 이슈 뒤 1·5·20거래일 수익률과 지수 대비 초과수익률 계산 | 실시간 시세(일별만 저장), 자동 매매, 투자 조언 |
 | 대화 이력과 사용자 설명 선호 기억 | OCR, 로그인·유료벽 우회 |
 
@@ -70,9 +72,15 @@ uv run economy-flow-rag init
 uv run uvicorn economy_flow_rag.api:create_app --factory --host 127.0.0.1 --port 8000
 ```
 
-`start`는 기존 관리 서버와 다른 인증키를 감지하면 중지 후 재시작하도록 안내한다. `configure` 전에 모델 서버를 실행했다면 `scripts/local-models.sh stop` 후 다시 시작한다. `init`은 SQL migration과 LangGraph checkpoint 테이블을 설치한다. API 시작 자체는 DDL을 실행하지 않는다. DB는 이 프로젝트 전용 Docker volume과 localhost:55432를 쓴다. `scripts/compose.sh`는 `docker compose`와 `docker-compose`를 모두 지원한다.
+`start`는 기존 관리 서버와 다른 인증키를 감지하면 중지 후 재시작하도록 안내한다. `configure` 전에 모델 서버를 실행했다면 `scripts/local-models.sh stop` 후 다시 시작한다. `init`은 SQL migration과 LangGraph checkpoint 테이블을 설치한다. API 시작 자체는 DDL을 실행하지 않으므로, 코드를 업데이트한 뒤에도 `init`을 다시 실행한다. 빠뜨리면 새 열이 없어 질문이 503(`DATABASE_UNAVAILABLE`)으로 실패한다. DB는 이 프로젝트 전용 Docker volume과 localhost:55432를 쓴다. `scripts/compose.sh`는 `docker compose`와 `docker-compose`를 모두 지원한다.
 
 질문하려면 먼저 5절의 `collect`로 문서를 한 번 수집한다.
+
+브라우저에서 `http://127.0.0.1:8000/`을 열면 대화 화면이 나온다. `.env`의 `AUTH_TOKENS`에 있는 토큰을 한 번 입력하면 서버가 `HttpOnly; SameSite=Strict` 세션 쿠키를 발급하고, 화면의 JS는 토큰을 저장하지 않는다. 대화 ID는 주소의 `?thread=`에 남아 새로고침해도 질문·답변·인용·등락이 복원된다. 화면 설계와 보안 규칙은 [웹 화면 명세](docs/web-ui.md)에 있다.
+
+| 답변과 인용 (1280px) | 이슈 전후 등락 (375px) |
+| --- | --- |
+| ![FOMC 결정 이유 답변과 인용 5건](docs/demo/answer.png) | ![삼성전자 잠정실적 답변과 등락 표](docs/demo/moves-375.png) |
 
 CLI만으로도 같은 workflow를 실행할 수 있다. `ask`는 로컬 ASGI 앱에 인증된 요청을 보내므로 API 서버를 따로 띄우지 않아도 된다.
 
@@ -99,14 +107,16 @@ curl --fail-with-body -sS -X PUT http://127.0.0.1:8000/preferences \
 
 | API | 동작 |
 | --- | --- |
+| `GET /` | 웹 대화 화면 (CSP `default-src 'self'`) |
+| `POST /session`, `DELETE /session` | 토큰을 확인해 세션 쿠키 발급·삭제. 같은 출처(`Origin`)만 허용 |
 | `POST /threads` | 인증 사용자 소유 대화 생성 |
-| `GET /threads/{id}` | 최근 대화 조회 |
+| `GET /threads/{id}` | 최근 대화(`history`)와 완료된 턴 전체(`turns`: 질문·응답) 조회 |
 | `DELETE /threads/{id}` | 대화·요청 결과·checkpoint 삭제 |
 | `POST /threads/{id}/messages` | `request_id`, `question`, 선택적 `company_code`, `published_from`, `published_to`, `source_types`, `instrument`(`KRX:005930`, `US:AAPL`), `issue_id`. 이슈가 연결되면 `market_moves`가 추가된다 |
 | `GET/PUT/DELETE /preferences` | 설명 길이·난이도 조회·변경·초기화 |
 | `GET /health/live`, `/health/ready` | 프로세스 및 DB·로컬 모델 준비 상태 |
 
-정확한 타입과 오류 형식은 [OpenAPI](docs/openapi.json)에 있다. `/docs`는 노출하지 않는다. `uv run economy-flow-rag schema`로 명세를 갱신한다. 다른 사용자의 대화는 존재 여부를 공개하지 않고 404로 처리한다. `ready`는 Gemini를 호출하지 않으므로 무료 한도나 키 유효성까지 확인하지 않는다.
+인증은 `Authorization: Bearer` 또는 세션 쿠키다. 쿠키로 인증한 POST·PUT·DELETE는 `Origin`이 같은 출처가 아니면 403(`FORBIDDEN`)이다. 정확한 타입과 오류 형식은 [OpenAPI](docs/openapi.json)에 있다(화면용 `/session`은 제외). `/docs`는 노출하지 않는다. `uv run economy-flow-rag schema`로 명세를 갱신한다. 다른 사용자의 대화는 존재 여부를 공개하지 않고 404로 처리한다. `ready`는 Gemini를 호출하지 않으므로 무료 한도나 키 유효성까지 확인하지 않는다.
 
 ## 4. API도 Docker에서 실행
 
@@ -189,7 +199,7 @@ uv run economy-flow-rag collect
 
 ## 읽을 문서
 
-[60분 학습](docs/learn-60-minutes.md) · [명세·완료 기준](docs/spec.md) · [경제 확장 설계](docs/economy-design.md) · [기본 설계·API 계약](docs/design.md) · [테스트 계획](docs/test-plan.md) · [모델 재사용 결정](docs/adr/0001-local-models-postgres.md) · [다중 출처 결정](docs/adr/0004-multi-source-policy-market-data.md) · [검증 기록](docs/verification.md) · [용어집](GLOSSARY.md)
+[60분 학습](docs/learn-60-minutes.md) · [명세·완료 기준](docs/spec.md) · [경제 확장 설계](docs/economy-design.md) · [기본 설계·API 계약](docs/design.md) · [테스트 계획](docs/test-plan.md) · [모델 재사용 결정](docs/adr/0001-local-models-postgres.md) · [다중 출처 결정](docs/adr/0004-multi-source-policy-market-data.md) · [검증 기록](docs/verification.md) · [웹 화면 명세](docs/web-ui.md) · [용어집](GLOSSARY.md)
 
 ## 라이선스
 
