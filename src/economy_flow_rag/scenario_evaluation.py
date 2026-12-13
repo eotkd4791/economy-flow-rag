@@ -291,8 +291,9 @@ async def evaluate_scenarios(
 ) -> dict[str, Any]:
     """Judge each case with code; without a generator only retrieval runs and nothing is judged.
 
-    A quota or availability limit, a rejected key or a missing model server stops the run and
-    marks the unfinished cases not_measured. A failed case is never reported as an answer.
+    A quota limit, a rejected key or a missing model server stops the run and marks the
+    unfinished cases not_measured. A failed case is never reported as an answer. A given
+    `search_inference` stays open; only the one created here is closed.
     """
     cases = TypeAdapter(list[ScenarioCase]).validate_json(fixture.read_text())
     loaded = load_world(world)
@@ -353,7 +354,8 @@ async def evaluate_scenarios(
     except (GenerationQuota, GenerationRejected, InferenceError) as error:
         stopped = f"{type(error).__name__}: {error}"
     finally:
-        await inference.aclose()
+        if search_inference is None:
+            await inference.aclose()
     for case in cases[len(rows) :]:
         rows.append(
             {

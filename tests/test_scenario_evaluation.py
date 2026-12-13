@@ -11,6 +11,7 @@ from pydantic import TypeAdapter
 from economy_flow_rag.documents import normalize_url
 from economy_flow_rag.domain import Evidence, HistoryMessage
 from economy_flow_rag.gemini import GenerationError, GenerationQuota, GenerationRejected
+from economy_flow_rag.inference import InferenceError
 from economy_flow_rag.market_context import MOVES_HEADING
 from economy_flow_rag.models import AnswerDraft, CitationDraft, Preferences
 from economy_flow_rag.scenario_evaluation import (
@@ -138,7 +139,7 @@ class Models(FakeModels):
 
     def __init__(self, *markers: str) -> None:
         super().__init__()
-        self.markers = markers
+        self.markers, self.closed = markers, False
 
     async def rerank(self, query: str, documents: list[str]) -> list[tuple[int, float]]:
         return [
@@ -150,7 +151,18 @@ class Models(FakeModels):
         return True
 
     async def aclose(self) -> None:
-        return None
+        self.closed = True
+
+
+class Only(Models):
+    """Keeps only the documents containing a marker, so the retrieved top five is fixed."""
+
+    async def rerank(self, query: str, documents: list[str]) -> list[tuple[int, float]]:
+        return [
+            (index, 1.0)
+            for index, text in enumerate(documents)
+            if any(marker in text for marker in self.markers)
+        ]
 
 
 class Scripted:
@@ -269,6 +281,31 @@ async def test_quota_stops_the_run_and_the_schema_is_still_dropped(tmp_path: Pat
         assert not await schema_exists(result["schema"])
 
 
+class Down(Models):
+    async def rerank(self, query: str, documents: list[str]) -> list[tuple[int, float]]:
+        raise InferenceError("model server is down")
+
+
+async def test_a_model_server_outage_stops_the_run_and_the_schema_is_still_dropped(
+    tmp_path: Path,
+) -> None:
+    generator, models = Scripted([BOK], "x"), Down()
+    result = await evaluate_scenarios(
+        settings(),
+        subset(tmp_path, "s2-bok-hold-and-banks", "s3-kr-us-rates-and-fx"),
+        tmp_path / "out.json",
+        generator,
+        WORLD,
+        models,
+        pause=0,
+    )
+    assert generator.calls == 0 and not models.closed
+    assert result["measurement_status"] == "not_measured" and not result["complete"]
+    assert [row["status"] for row in result["results"]] == ["not_measured"] * 2
+    assert "InferenceError" in result["reason"]
+    assert not await schema_exists(result["schema"])
+
+
 async def test_a_failed_case_is_recorded_and_the_next_one_runs(tmp_path: Path) -> None:
     generator = Scripted([BOK], "x", GenerationError("invalid structured output"))
     result = await evaluate_scenarios(
@@ -300,13 +337,14 @@ async def test_without_a_generator_only_retrieval_runs(tmp_path: Path) -> None:
         tmp_path / "out.json",
         None,
         WORLD,
-        Models(),
+        Only("유지하기로", "환율이 장중"),
         pause=0,
     )
     (row,) = result["results"]
     assert result["measurement_status"] == "retrieval_only" and result["summary"] is None
     assert row["judges"] is None and row["passed"] is None
-    assert len(row["turns"][0]["retrieved_urls"]) == 5
+    assert len(row["turns"][0]["retrieved_urls"]) == 2
+    assert row["expected_urls_retrieved"] == {BOK: True, FED: False, FX: True}
     assert not await schema_exists(result["schema"])
 
 
