@@ -130,8 +130,16 @@ class PolicyTransport:
         cached = self._robots.get((host, user_agent))
         if cached and self.clock() - cached[0] < ROBOTS_TTL:
             return cached[1]
-        robots_url = f"https://{urlsplit(url).netloc}/robots.txt"
+        netloc = urlsplit(url).netloc
+        robots_url = f"https://{netloc}/robots.txt"
         response = await self._get(robots_url, policy, user_agent, 0, address)
+        for _ in range(5):
+            if not response.is_redirect:
+                break
+            robots_url = urljoin(robots_url, response.headers["location"])
+            if not robots_url.startswith(f"https://{netloc}/"):
+                break
+            response = await self._get(robots_url, policy, user_agent, 0, address)
         if response.status_code == 404:
             rules = RobotsRules("", user_agent)
         elif response.status_code == 200:

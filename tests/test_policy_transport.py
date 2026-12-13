@@ -76,6 +76,33 @@ async def test_unreadable_robots_fails_closed(status: int) -> None:
         await transport(respond, Clock()).fetch("https://example.org/a", policy())
 
 
+async def test_robots_follows_same_host_redirects_and_fails_closed_off_host() -> None:
+    def respond_to(location: str, final: httpx.Response):
+        def respond(request: httpx.Request) -> httpx.Response:
+            if request.url.path == "/robots.txt":
+                return httpx.Response(302, headers={"location": location})
+            if request.url.path == "/error.html":
+                return final
+            return httpx.Response(200, content=b"ok")
+
+        return respond
+
+    html = httpx.Response(200, text="<html>error</html>")
+    fetched = await transport(respond_to("/error.html", html), Clock()).fetch(
+        "https://example.org/a", policy()
+    )
+    assert fetched.content == b"ok"
+    denied = httpx.Response(200, text="User-agent: *\nDisallow: /a")
+    with pytest.raises(PolicySkip, match="robots_denied"):
+        await transport(respond_to("/error.html", denied), Clock()).fetch(
+            "https://example.org/a", policy()
+        )
+    with pytest.raises(PolicySkip, match="robots_unavailable"):
+        await transport(respond_to("https://other.org/robots.txt", html), Clock()).fetch(
+            "https://example.org/a", policy()
+        )
+
+
 async def test_unverified_terms_unknown_hosts_and_blocked_domains_send_nothing() -> None:
     respond, seen = site()
     client = transport(respond, Clock())
