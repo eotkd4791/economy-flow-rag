@@ -3,6 +3,8 @@ name = "economy-flow-rag"
 version = "0.1.0"
 description = "Grounded Korea-US economic flow Q&A over disclosures and public data, with local retrieval and persistent memory"
 requires-python = ">=3.12,<3.14"
+license = "MIT"
+license-files = ["LICENSE"]
 dependencies = [
   "fastapi>=0.115,<1",
   "uvicorn[standard]>=0.34,<1",
