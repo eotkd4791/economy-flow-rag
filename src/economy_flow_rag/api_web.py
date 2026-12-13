@@ -34,7 +34,7 @@ def register_web(app: FastAPI, config: Settings) -> None:
     async def index() -> FileResponse:
         return FileResponse(WEB_DIR / "index.html", headers=PAGE_HEADERS)
 
-    app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
+    app.mount("/static", StaticFiles(directory=WEB_DIR / "static"), name="static")
 
     @app.post("/session", status_code=204, include_in_schema=False)
     async def create_session(body: SessionInput, request: Request) -> Response:

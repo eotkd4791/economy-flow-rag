@@ -21,3 +21,13 @@ async def test_index_and_assets_are_served_with_security_headers() -> None:
         for asset in ("app.js", "app.css"):
             response = await client.get(f"/static/{asset}")
             assert response.status_code == 200, asset
+
+
+async def test_static_serves_only_assets_not_the_page() -> None:
+    app = create_app(Settings(auth_tokens={ALICE: "alice"}))
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    ) as client:
+        for path in ("/static/index.html", "/static/", "/static/../index.html"):
+            response = await client.get(path)
+            assert response.status_code == 404, path

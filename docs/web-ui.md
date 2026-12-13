@@ -22,7 +22,7 @@
 
 | ID | 조건 | 확인 |
 |---|---|---|
-| W1 | `GET /`가 화면을 돌려준다. 응답에 `Content-Security-Policy: default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`와 `X-Content-Type-Options: nosniff`가 붙는다. 정적 파일은 wheel에 포함된다. | pytest, wheel 목록 |
+| W1 | `GET /`가 화면을 돌려준다. 응답에 `Content-Security-Policy: default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`와 `X-Content-Type-Options: nosniff`가 붙는다. 정적 파일은 wheel에 포함된다. `/static`은 `web/static/`의 자산만 서빙하고 `/static/index.html`은 404다. | pytest, wheel 목록 |
 | W2 | `POST /session {token}`은 설정된 토큰과 상수 시간으로 비교한다. 일치하면 `HttpOnly; SameSite=Strict; Path=/` 쿠키를 발급하고, https 요청이면 `Secure`도 붙인다. 틀리면 401이다. `DELETE /session`은 쿠키를 지운다. 두 요청 모두 `Origin`이 같은 출처가 아니면(없는 경우 포함) 쿠키를 건드리기 전에 403이다. JS는 토큰을 저장하지 않는다. 쿠키 값은 토큰과 다르다. | pytest |
 | W3 | 기존 API 인증은 Bearer와 세션 쿠키를 모두 받는다. 쿠키 값은 토큰이 아닌 파생값이고 Bearer로는 401이다. 쿠키로 인증한 변경 요청(POST·PUT·DELETE)은 `Origin`이 같은 출처가 아니면 403이다. | pytest |
 | W4 | thread id는 URL `?thread=<uuid>`에 둔다. 새로고침하면 `GET /threads/{id}`의 `turns`로 질문, 답변, 인용, 등락을 복원한다. "새 대화"를 누르면 새 thread를 만든다. | pytest, 브라우저 |
