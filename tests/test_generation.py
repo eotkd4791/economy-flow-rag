@@ -75,7 +75,7 @@ async def test_quote_is_resolved_from_original_text_instead_of_generated_copy() 
 
 async def test_unavailable_quote_index_is_a_generation_error() -> None:
     generator = ModelGenerator(FakeModel(answer_reply(29)))
-    with pytest.raises(GenerationError):
+    with pytest.raises(GenerationError, match="Gemini selected an unavailable source reference"):
         await generator.answer("전망은?", [source()], Preferences())
 
 
