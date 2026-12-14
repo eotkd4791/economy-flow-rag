@@ -112,7 +112,7 @@ curl --fail-with-body -sS -X PUT http://127.0.0.1:8000/preferences \
 | `POST /threads` | 인증 사용자 소유 대화 생성 |
 | `GET /threads/{id}` | 최근 대화(`history`)와 완료된 턴 전체(`turns`: 질문·응답) 조회 |
 | `DELETE /threads/{id}` | 대화·요청 결과·checkpoint 삭제 |
-| `POST /threads/{id}/messages` | `request_id`, `question`, 선택적 `company_code`, `published_from`, `published_to`, `source_types`, `instrument`(`KRX:005930`, `US:AAPL`), `issue_id`. 이슈가 연결되면 `market_moves`가 추가된다. 같은 종목·horizon에서 이슈 2건 이상의 초과수익률이 계산되면 서버가 계산한 평균을 `move_averages`(`instrument`, `benchmark`, `horizon`, `sample_size`, `average_excess_pct_point`)와 답변 문단에 더하며, 평균에는 항상 "표본 N건뿐이라 일반화하기 어렵습니다" 경고가 붙는다 |
+| `POST /threads/{id}/messages` | `request_id`, `question`, 선택적 `company_code`, `published_from`, `published_to`, `source_types`, `instrument`(`KRX:005930`, `US:AAPL`), `issue_id`. 이슈가 연결되면 `market_moves`가 추가된다. 같은 종목·benchmark·horizon에서 이슈 2건 이상의 초과수익률이 계산되면 서버가 계산한 평균을 `move_averages`(`instrument`, `benchmark`, `horizon`, `sample_size`, `average_excess_pct_point`)와 답변 문단에 더하며, 평균에는 항상 "표본 N건뿐이라 일반화하기 어렵습니다" 경고가 붙는다 |
 | `GET/PUT/DELETE /preferences` | 설명 길이·난이도 조회·변경·초기화 |
 | `GET /health/live`, `/health/ready` | 프로세스 및 DB·로컬 모델 준비 상태 |
 
