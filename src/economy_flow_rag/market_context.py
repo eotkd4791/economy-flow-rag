@@ -4,7 +4,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from economy_flow_rag.domain import Evidence
 from economy_flow_rag.interfaces import MarketContext
-from economy_flow_rag.issue_returns import MarketMove, load_moves
+from economy_flow_rag.issue_returns import MarketMove, MoveAverage, load_moves
 from economy_flow_rag.issues import find_issues
 from economy_flow_rag.models import MessageInput
 from economy_flow_rag.settings import Settings
@@ -59,6 +59,34 @@ def _percent(value: Decimal | None) -> str:
     return f"{value.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP):+}"
 
 
+def _rounded(value: Decimal) -> Decimal:
+    return value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
+def average_warning(sample_size: int) -> str:
+    return f"표본 {sample_size}건뿐이라 일반화하기 어렵습니다"
+
+
+def average_moves(moves: list[MarketMove]) -> list[MoveAverage]:
+    """Average the printed (two-decimal) excess returns, so a reader can redo the sum."""
+    groups: dict[tuple[str, str, int], list[Decimal]] = {}
+    for move in moves:
+        if move.excess_pct_point is not None:
+            key = (move.instrument, move.benchmark, move.horizon)
+            groups.setdefault(key, []).append(_rounded(move.excess_pct_point))
+    return [
+        MoveAverage(
+            instrument=instrument,
+            benchmark=benchmark,
+            horizon=horizon,
+            sample_size=len(values),
+            average_excess_pct_point=_rounded(sum(values, Decimal(0)) / len(values)),
+        )
+        for (instrument, benchmark, horizon), values in groups.items()
+        if len(values) >= 2
+    ]
+
+
 def describe_moves(moves: list[MarketMove]) -> str:
     lines = [MOVES_HEADING]
     for move in moves:
@@ -70,5 +98,11 @@ def describe_moves(moves: list[MarketMove]) -> str:
             f"{label} {move.base_date}→{move.end_date}: {_percent(move.return_pct)}%, "
             f"{move.benchmark} {_percent(move.benchmark_return_pct)}%, "
             f"초과 {_percent(move.excess_pct_point)}%p (출처 {move.provider})"
+        )
+    for average in average_moves(moves):
+        lines.append(
+            f"- 평균 {average.instrument} {average.horizon}거래일 "
+            f"초과 {_percent(average.average_excess_pct_point)}%p "
+            f"({average.benchmark} 대비): {average_warning(average.sample_size)}"
         )
     return "\n".join(lines)

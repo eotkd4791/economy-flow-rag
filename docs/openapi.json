@@ -287,6 +287,14 @@
             "type": "array",
             "title": "Market Moves",
             "default": []
+          },
+          "move_averages": {
+            "items": {
+              "$ref": "#/components/schemas/MoveAverage"
+            },
+            "type": "array",
+            "title": "Move Averages",
+            "default": []
           }
         },
         "type": "object",
@@ -633,6 +641,40 @@
           "question"
         ],
         "title": "MessageInput"
+      },
+      "MoveAverage": {
+        "properties": {
+          "instrument": {
+            "type": "string",
+            "title": "Instrument"
+          },
+          "benchmark": {
+            "type": "string",
+            "title": "Benchmark"
+          },
+          "horizon": {
+            "type": "integer",
+            "title": "Horizon"
+          },
+          "sample_size": {
+            "type": "integer",
+            "title": "Sample Size"
+          },
+          "average_excess_pct_point": {
+            "type": "string",
+            "title": "Average Excess Pct Point"
+          }
+        },
+        "type": "object",
+        "required": [
+          "instrument",
+          "benchmark",
+          "horizon",
+          "sample_size",
+          "average_excess_pct_point"
+        ],
+        "title": "MoveAverage",
+        "description": "Mean excess return over the issues behind one instrument and horizon."
       },
       "Preferences": {
         "properties": {

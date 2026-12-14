@@ -12,7 +12,7 @@ from economy_flow_rag.domain import Evidence, HistoryMessage
 from economy_flow_rag.interfaces import Generator as Generator
 from economy_flow_rag.interfaces import MarketContext
 from economy_flow_rag.interfaces import Retriever as Retriever
-from economy_flow_rag.market_context import describe_moves
+from economy_flow_rag.market_context import average_moves, describe_moves
 from economy_flow_rag.models import MessageInput, Preferences
 from economy_flow_rag.workflow_state import (
     AnswerPayload,
@@ -94,6 +94,8 @@ def build_workflow(
             if moves:
                 response["answer"] += "\n\n" + describe_moves(moves)
                 response["market_moves"] = [move.model_dump(mode="json") for move in moves]
+                if averages := average_moves(moves):
+                    response["move_averages"] = [a.model_dump(mode="json") for a in averages]
         history: list[HistoryMessage] = state.get("history", [])[-6:] + [
             {"role": "user", "content": state["question"]},
             {"role": "assistant", "content": response["answer"][:6000]},

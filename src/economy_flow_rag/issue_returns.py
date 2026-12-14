@@ -33,6 +33,16 @@ class MarketMove(BaseModel):
     issue_date: date | None = None
 
 
+class MoveAverage(BaseModel):
+    """Mean excess return over the issues behind one instrument and horizon."""
+
+    instrument: str
+    benchmark: str
+    horizon: int
+    sample_size: int
+    average_excess_pct_point: Decimal
+
+
 def compute_moves(
     issue_date: date,
     instrument: str,

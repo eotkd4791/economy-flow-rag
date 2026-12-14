@@ -69,6 +69,7 @@ class ValidatedAnswer(TypedDict):
 class AnswerPayload(ValidatedAnswer):
     request_id: str
     market_moves: NotRequired[list[dict[str, Any]]]
+    move_averages: NotRequired[list[dict[str, Any]]]
 
 
 class EmptyPayload(TypedDict):
