@@ -421,6 +421,7 @@ async def evaluate_scenarios(
         finally:
             if search_inference is None:
                 await inference.aclose()
+    unattributed = meter.take()
     for case in cases[len(rows) :]:
         rows.append(
             {
@@ -429,9 +430,10 @@ async def evaluate_scenarios(
                 "status": "not_measured",
                 "passed": None,
                 "reason": stopped,
-                "usage": {"calls": 0, "input_tokens": 0, "output_tokens": 0},
+                "usage": unattributed,
             }
         )
+        unattributed = {"calls": 0, "input_tokens": 0, "output_tokens": 0}
     judged = generator is not None
     write(
         {

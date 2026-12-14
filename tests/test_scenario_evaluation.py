@@ -413,6 +413,36 @@ async def test_usage_is_summed_per_case_and_in_total_and_the_handler_is_removed(
     assert before == [(item.level, item.propagate, list(item.handlers)) for item in loggers]
 
 
+class RejectedAfterBilling(Scripted):
+    async def answer(
+        self,
+        question: str,
+        evidence: list[Evidence],
+        preferences: Preferences,
+        repair: bool = False,
+    ) -> AnswerDraft:
+        logging.getLogger("economy_flow_rag.anthropic_model").info(
+            "model_call", extra={"input_tokens": 500, "output_tokens": 50}
+        )
+        raise GenerationRejected("Claude refused the request")
+
+
+async def test_usage_of_a_case_interrupted_after_billing_is_not_lost(tmp_path: Path) -> None:
+    result = await evaluate_scenarios(
+        settings(),
+        subset(tmp_path, "s2-bok-hold-and-banks", "s3-kr-us-rates-and-fx"),
+        tmp_path / "out.json",
+        RejectedAfterBilling([BOK], "x"),
+        WORLD,
+        Models(),
+        pause=0,
+    )
+    billed = {"calls": 1, "input_tokens": 500, "output_tokens": 50}
+    zero = {"calls": 0, "input_tokens": 0, "output_tokens": 0}
+    assert [row["usage"] for row in result["results"]] == [billed, zero]
+    assert result["usage"] == billed
+
+
 async def test_without_a_generator_usage_is_zero(tmp_path: Path) -> None:
     result = await evaluate_scenarios(
         settings(),
