@@ -144,6 +144,7 @@ async def test_answer_carries_citation_and_computed_moves(empty_schema: str) -> 
         assert Decimal(explicit["market_moves"][0]["return_pct"]) == 50
         _, unrelated = await ask(client, issue_id=str(uuid4()))
         assert "market_moves" not in unrelated
+        assert "move_averages" not in answer and "평균" not in answer["answer"]
 
 
 async def test_missing_prices_are_null_and_abstention_has_no_moves(empty_schema: str) -> None:
