@@ -152,6 +152,15 @@ async def test_authentication_failure_is_rejected_without_retry(
     assert len(messages.requests) == 1
 
 
+@pytest.mark.parametrize("status", [408, 409])
+async def test_408_and_409_are_retried(status: int, monkeypatch: pytest.MonkeyPatch) -> None:
+    model, messages = adapter(
+        [status_error(APIStatusError, status), reply()], monkeypatch, max_retries=1
+    )
+    assert await model.structured("s", "c", ResolvedQuestion, 10) == ANSWER
+    assert len(messages.requests) == 2
+
+
 async def test_a_400_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
     model, _ = adapter([status_error(APIStatusError, 400)], monkeypatch)
     with pytest.raises(GenerationRejected):

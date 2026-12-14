@@ -18,6 +18,7 @@ from economy_flow_rag.settings import Settings
 logger = logging.getLogger(__name__)
 
 THINKING_HEADROOM = 4096
+RETRYABLE_STATUS = frozenset({408, 409, 429})
 NO_CREDENTIALS = "Claude credentials are not available"
 AUTH_TYPE_ERROR_PREFIX = "Could not resolve authentication method"
 
@@ -86,7 +87,7 @@ class AnthropicModel:
                 if attempt == self.settings.max_retries:
                     raise GenerationError("Claude connection failed") from error
             except anthropic.APIStatusError as error:
-                if error.status_code != 429 and error.status_code < 500:
+                if error.status_code not in RETRYABLE_STATUS and error.status_code < 500:
                     raise GenerationRejected("Claude rejected the request") from error
                 if attempt == self.settings.max_retries:
                     if error.status_code == 429:
