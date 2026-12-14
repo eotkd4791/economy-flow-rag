@@ -131,7 +131,7 @@ class ModelGenerator:
         for citation in referenced.citations:
             options = source_quotes.get(citation.chunk_id, [])
             if citation.quote_index >= len(options):
-                raise GenerationError("The model selected an unavailable source reference")
+                raise GenerationError("Gemini selected an unavailable source reference")
             citations.append(
                 CitationDraft(chunk_id=citation.chunk_id, quote=options[citation.quote_index])
             )
