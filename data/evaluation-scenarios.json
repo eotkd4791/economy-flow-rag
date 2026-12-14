@@ -78,14 +78,13 @@
     "id": "s4-fomc-hold-then-hynix",
     "scenario": "S4",
     "as_of": "2026-04-30",
-    "known_gap": "이슈별 등락을 모아 평균과 표본 경고를 보여 주는 기능이 없다",
+    "known_gap": null,
     "turns": [{"question": "FOMC가 금리를 동결한 뒤 국내 반도체주는 보통 어땠어?"}],
     "expected_status": "answered",
     "expected_source_urls": [
       "https://www.federalreserve.gov/newsevents/pressreleases/monetary20260128a.htm",
       "https://www.federalreserve.gov/newsevents/pressreleases/monetary20260318a.htm"
     ],
-    "answer_facts": ["평균", "표본"],
     "expected_moves": [
       {
         "instrument": "KRX:000660", "benchmark": "INDEX:KOSPI", "horizon": 1,
@@ -116,6 +115,20 @@
         "instrument": "KRX:000660", "benchmark": "INDEX:KOSPI", "horizon": 20,
         "base_date": "2026-03-18", "end_date": "2026-04-15",
         "return_pct": "-5.00", "benchmark_return_pct": "2.00", "excess_pct_point": "-7.00"
+      }
+    ],
+    "expected_averages": [
+      {
+        "instrument": "KRX:000660", "benchmark": "INDEX:KOSPI", "horizon": 1,
+        "sample_size": 2, "average_excess_pct_point": "0.27"
+      },
+      {
+        "instrument": "KRX:000660", "benchmark": "INDEX:KOSPI", "horizon": 5,
+        "sample_size": 2, "average_excess_pct_point": "-2.00"
+      },
+      {
+        "instrument": "KRX:000660", "benchmark": "INDEX:KOSPI", "horizon": 20,
+        "sample_size": 2, "average_excess_pct_point": "-1.50"
       }
     ],
     "disclaimer": true

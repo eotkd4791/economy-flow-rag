@@ -7,7 +7,7 @@ from typing import Any, Literal, NamedTuple
 from pydantic import BaseModel, ConfigDict, Field
 
 from economy_flow_rag.documents import SourceType
-from economy_flow_rag.market_context import model_text
+from economy_flow_rag.market_context import average_warning, model_text
 
 DISCLAIMER = "인과관계를 뜻하지 않습니다"
 MARKET_BY_PROVIDER = {
@@ -51,6 +51,17 @@ class ExpectedMove(BaseModel):
     excess_pct_point: Decimal
 
 
+class ExpectedAverage(BaseModel):
+    """A hand-calculated average of the printed excess returns over `sample_size` issues."""
+
+    model_config = ConfigDict(extra="forbid")
+    instrument: str
+    benchmark: str
+    horizon: int
+    sample_size: int
+    average_excess_pct_point: Decimal
+
+
 class ScenarioCase(BaseModel):
     """`as_of` is recorded for the date-resolution feature; the workflow has no today input yet."""
 
@@ -66,6 +77,7 @@ class ScenarioCase(BaseModel):
     min_source_types: int = 0
     markets: list[Literal["KR", "US"]] = []
     expected_moves: list[ExpectedMove] = []
+    expected_averages: list[ExpectedAverage] = []
     disclaimer: bool = False
 
 
@@ -88,6 +100,13 @@ def move_matches(expected: ExpectedMove, actual: dict[str, Any]) -> bool:
     )
 
 
+def average_matches(expected: ExpectedAverage, actual: dict[str, Any]) -> bool:
+    keys = ("instrument", "benchmark", "horizon", "sample_size")
+    return all(actual[key] == getattr(expected, key) for key in keys) and (
+        rounded(actual["average_excess_pct_point"]) == expected.average_excess_pct_point
+    )
+
+
 def judge(
     case: ScenarioCase, response: dict[str, Any], sources: dict[str, Source]
 ) -> dict[str, bool | None]:
@@ -95,6 +114,8 @@ def judge(
 
     `facts_ok` reads only what the model wrote. `disclaimer_ok` reads the whole answer on
     purpose: the server appends that text, so it checks the text is present, not the model.
+    `averages_ok` compares the server's `move_averages` with the oracle and requires each
+    average's sample warning in the answer.
     """
     cited = {citation["source_url"] for citation in response["citations"]}
     known = [sources[url] for url in cited if url in sources]
@@ -117,6 +138,15 @@ def judge(
             for move in case.expected_moves
         )
         if case.expected_moves
+        else None,
+        "averages_ok": all(
+            average_warning(average.sample_size) in response["answer"]
+            and any(
+                average_matches(average, actual) for actual in response.get("move_averages", [])
+            )
+            for average in case.expected_averages
+        )
+        if case.expected_averages
         else None,
         "disclaimer_ok": DISCLAIMER in response["answer"] if case.disclaimer else None,
     }
