@@ -20,7 +20,7 @@ logger = logging.getLogger(__name__)
 THINKING_HEADROOM = 4096
 RETRYABLE_STATUS = frozenset({408, 409, 429})
 NO_CREDENTIALS = "Claude credentials are not available"
-AUTH_TYPE_ERROR_PREFIX = "Could not resolve authentication method"
+AUTH_TYPE_ERROR_MARKER = "Could not resolve authentication method"
 
 
 class AnthropicModel:
@@ -96,7 +96,7 @@ class AnthropicModel:
             except ValidationError as error:
                 raise GenerationError("Claude returned invalid structured output") from error
             except TypeError as error:
-                if not str(error).startswith(AUTH_TYPE_ERROR_PREFIX):
+                if AUTH_TYPE_ERROR_MARKER not in str(error):
                     raise
                 raise GenerationRejected(NO_CREDENTIALS) from error
             except anthropic.AnthropicError as error:

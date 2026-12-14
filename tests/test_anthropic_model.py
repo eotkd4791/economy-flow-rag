@@ -274,6 +274,13 @@ async def test_missing_credentials_do_not_break_construction(
     await model.aclose()
 
 
+async def test_the_sdk_auth_type_error_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
+    sdk_message = '"Could not resolve authentication method. Expected one of api_key"'
+    model, _ = adapter([TypeError(sdk_message)], monkeypatch)
+    with pytest.raises(GenerationRejected):
+        await model.structured("s", "c", ResolvedQuestion, 10)
+
+
 async def test_an_unrelated_type_error_is_not_swallowed(monkeypatch: pytest.MonkeyPatch) -> None:
     model, _ = adapter([TypeError("boom")], monkeypatch)
     with pytest.raises(TypeError):
