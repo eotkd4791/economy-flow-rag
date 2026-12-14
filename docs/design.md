@@ -9,7 +9,7 @@
 FastAPI는 Docker에서 실행하고 llama-server 두 프로세스는 macOS에서 실행한다. Docker는 host.docker.internal로 접근하며 로컬 API 실행은 127.0.0.1을 사용한다. Python 의존성은 uv.lock, DB는 pgvector/pgvector:pg17 이미지로 관리한다. SQL migration은 CLI에서 명시적으로 실행하며 API 시작 시 DDL을 실행하지 않는다.
 
 ## 모델 경계
-Inference.embed_documents(texts), embed_query(text), rerank(query, documents)는 HTTP로 로컬 서버를 호출한다. EmbeddingGemma 768차원, L2 정규화, 모델별 query/document prefix를 adapter에서 처리한다. Qwen3 reranker 지원을 실제 서버에서 검증한다. 모델 파일과 runtime 버전을 기록하고 QMD 데이터는 수정하지 않는다. Gemini는 google-genai SDK로만 호출한다. 무료 API quota는 프로젝트가 결정하며 application이 유료 대체 모델을 호출하지 않는다.
+Inference.embed_documents(title, texts), embed_query(text), rerank(query, documents)는 HTTP로 로컬 서버를 호출한다. EmbeddingGemma 768차원, L2 정규화, 모델별 query/document prefix를 adapter에서 처리한다. Qwen3 reranker 지원을 실제 서버에서 검증한다. 모델 파일과 runtime 버전을 기록하고 QMD 데이터는 수정하지 않는다. Gemini는 google-genai SDK로만 호출한다. 무료 API quota는 프로젝트가 결정하며 application이 유료 대체 모델을 호출하지 않는다.
 
 ## 저장과 일관성
 document_versions·document_indexes·document_chunks(상세는 [경제 확장 설계](economy-design.md)). 완료된 index만 검색한다. 청크와 ready 상태는 같은 transaction에서 반영한다. 실패한 embedding은 기존 ready 버전을 변경하지 않는다.

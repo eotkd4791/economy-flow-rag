@@ -34,9 +34,11 @@ class FakeModels:
         self.fingerprint = fingerprint
         self.fails = False
         self.calls = 0
+        self.titles: list[str] = []
 
-    async def embed_documents(self, texts: list[str]) -> list[list[float]]:
+    async def embed_documents(self, title: str, texts: list[str]) -> list[list[float]]:
         self.calls += 1
+        self.titles.append(title)
         if self.fails:
             raise RuntimeError("embedding server unavailable")
         return [[1.0] + [0.0] * 767 for _ in texts]

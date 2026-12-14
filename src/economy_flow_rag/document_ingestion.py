@@ -52,6 +52,17 @@ def _chunk_section(text: str) -> list[str]:
     return chunks
 
 
+async def _embed(inference: DocumentEmbedder, title: str, texts: list[str]) -> list[str]:
+    embeddings: list[str] = []
+    for offset in range(0, len(texts), 16):
+        batch = texts[offset : offset + 16]
+        vectors = await inference.embed_documents(title, batch)
+        if len(vectors) != len(batch):
+            raise ValueError("Embedding result count differs from input count")
+        embeddings.extend(vector_literal(vector) for vector in vectors)
+    return embeddings
+
+
 class Published(NamedTuple):
     version_id: str
     created: bool
@@ -74,13 +85,7 @@ async def publish_document(
         for section in document.sections
         for text in chunk_page(section.text)
     ]
-    embeddings: list[str] = []
-    for offset in range(0, len(chunks), 16):
-        batch = [text for _, _, text in chunks[offset : offset + 16]]
-        vectors = await inference.embed_documents(batch)
-        if len(vectors) != len(batch):
-            raise ValueError("Embedding result count differs from input count")
-        embeddings.extend(vector_literal(vector) for vector in vectors)
+    embeddings = await _embed(inference, document.title, [text for _, _, text in chunks])
     search_texts = await asyncio.to_thread(
         lambda: [tokenize(f"{document.title} {text}") for _, _, text in chunks]
     )
@@ -105,3 +110,68 @@ async def publish_document(
                     ],
                 )
     return Published(version_id, created)
+
+
+class Reindexed(NamedTuple):
+    versions: int
+    chunks: int
+
+
+async def reindex_documents(dsn: str, inference: DocumentEmbedder) -> Reindexed:
+    """Copy each document's newest indexed version into a new index for the current version.
+
+    Only the version with the highest current_seq that has any index is targeted, since retrieval
+    serves that version and an older one must never become searchable ahead of it. The source is
+    that version's index with the highest processing version, since indexes carry no timestamp.
+    Existing indexes are left untouched and a rerun finds nothing to do.
+    """
+    processing = document_processing_version(inference)
+    async with await psycopg.AsyncConnection.connect(dsn) as connection:
+        stale = await (
+            await connection.execute(
+                """SELECT t.id, t.title, t.source_index FROM (
+                    SELECT DISTINCT ON (v.document_id) v.id, v.title,
+                        (SELECT x.id FROM document_indexes x WHERE x.version_id = v.id
+                         ORDER BY x.processing_version DESC LIMIT 1) AS source_index
+                    FROM document_versions v
+                    WHERE EXISTS (SELECT 1 FROM document_indexes x WHERE x.version_id = v.id)
+                    ORDER BY v.document_id, v.current_seq DESC
+                ) t
+                WHERE NOT EXISTS (SELECT 1 FROM document_indexes x
+                    WHERE x.version_id = t.id AND x.processing_version = %s)
+                ORDER BY t.id""",
+                (processing,),
+            )
+        ).fetchall()
+    versions = chunk_total = 0
+    for version_id, title, source_index in stale:
+        async with await psycopg.AsyncConnection.connect(dsn) as connection:
+            chunks = await (
+                await connection.execute(
+                    "SELECT ordinal, page, locator, content, search_text FROM document_chunks "
+                    "WHERE index_id = %s ORDER BY ordinal",
+                    (source_index,),
+                )
+            ).fetchall()
+        embeddings = await _embed(inference, title, [chunk[3] for chunk in chunks])
+        async with await psycopg.AsyncConnection.connect(dsn) as connection:
+            index_id = uuid4()
+            cursor = await connection.execute(
+                "INSERT INTO document_indexes VALUES (%s,%s,%s,'ready') "
+                "ON CONFLICT (version_id, processing_version) DO NOTHING RETURNING id",
+                (index_id, version_id, processing),
+            )
+            if await cursor.fetchone():
+                async with connection.cursor() as writer:
+                    await writer.executemany(
+                        """INSERT INTO document_chunks
+                        (id, index_id, ordinal, page, locator, content, search_text, embedding)
+                        VALUES (%s,%s,%s,%s,%s,%s,%s,%s::vector)""",
+                        [
+                            (uuid4(), index_id, *chunk, vector)
+                            for chunk, vector in zip(chunks, embeddings, strict=True)
+                        ],
+                    )
+                versions += 1
+                chunk_total += len(chunks)
+    return Reindexed(versions, chunk_total)

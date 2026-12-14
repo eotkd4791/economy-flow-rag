@@ -17,10 +17,10 @@ from economy_flow_rag.api import create_app
 from economy_flow_rag.collection import CollectionBusy, CollectionConfig, Collector, Outcome
 from economy_flow_rag.collection_policy import PolicyRejected, PolicySkip
 from economy_flow_rag.database import Database, migrate
-from economy_flow_rag.document_ingestion import publish_document
+from economy_flow_rag.document_ingestion import publish_document, reindex_documents
 from economy_flow_rag.evaluation import evaluate
 from economy_flow_rag.gemini import Gemini
-from economy_flow_rag.inference import LocalInference
+from economy_flow_rag.inference import InferenceError, LocalInference
 from economy_flow_rag.models import MessageInput
 from economy_flow_rag.policy_transport import PolicyTransport
 from economy_flow_rag.scenario_evaluation import DEFAULT_WORLD, evaluate_scenarios
@@ -242,6 +242,25 @@ def collect_link_command(
         raise fail(f"Skipped: {skip.reason}", 1) from None
     except SourceError as error:
         raise fail(f"Failed: {error}", 1) from None
+
+
+@app.command()
+def reindex() -> None:
+    """Re-embed every indexed document with its title under the current processing version."""
+
+    async def run() -> dict[str, int]:
+        settings = Settings()
+        inference = LocalInference(settings)
+        try:
+            result = await reindex_documents(settings.database_url, inference)
+            return result._asdict()
+        finally:
+            await inference.aclose()
+
+    try:
+        display(asyncio.run(run()))
+    except InferenceError as error:
+        raise fail(f"Inference unavailable: {error}", 1) from None
 
 
 @app.command()

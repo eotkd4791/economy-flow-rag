@@ -48,7 +48,7 @@ uv run economy-flow-rag collect
 
 ## 10–25분: 임베딩·키워드·RRF·리랭킹의 책임을 구분하기
 
-[추론 adapter](../src/economy_flow_rag/inference.py)의 `LocalInference.embed_documents`, `embed_query`, `rerank`를 읽는다. 문서는 `title: none | text:`, 질문은 `task: search result | query:` prefix를 사용한다. 같은 768차원이라고 서로 다른 모델의 벡터가 비교 가능한 것은 아니다. 서버 alias와 처리 버전으로 모델 혼합을 막고 유한값·차원·정규화를 검사한다.
+[추론 adapter](../src/economy_flow_rag/inference.py)의 `LocalInference.embed_documents`, `embed_query`, `rerank`를 읽는다. 문서는 `title: 제목 | text:`, 질문은 `task: search result | query:` prefix를 사용한다. 같은 768차원이라고 서로 다른 모델의 벡터가 비교 가능한 것은 아니다. 서버 alias와 처리 버전으로 모델 혼합을 막고 유한값·차원·정규화를 검사한다.
 
 다음은 [검색 코드](../src/economy_flow_rag/retrieval.py)의 `tokenize`, `reciprocal_rank_fusion`, `retrieve`다. 키워드 경로는 Kiwi가 분석한 형태소를 PostgreSQL `tsvector`에 넣고 `ts_rank_cd`로 정렬한다. 이 점수는 BM25가 아니다. 벡터 경로는 `<=>` 코사인 거리로 정렬한다. 종목·발행일·출처 유형·최신 완료 색인 필터는 두 경로에 같은 조건으로 들어간다.
 

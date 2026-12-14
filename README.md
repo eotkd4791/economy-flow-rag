@@ -72,7 +72,7 @@ uv run economy-flow-rag init
 uv run uvicorn economy_flow_rag.api:create_app --factory --host 127.0.0.1 --port 8000
 ```
 
-`start`는 기존 관리 서버와 다른 인증키를 감지하면 중지 후 재시작하도록 안내한다. `configure` 전에 모델 서버를 실행했다면 `scripts/local-models.sh stop` 후 다시 시작한다. `init`은 SQL migration과 LangGraph checkpoint 테이블을 설치한다. API 시작 자체는 DDL을 실행하지 않으므로, 코드를 업데이트한 뒤에도 `init`을 다시 실행한다. 빠뜨리면 새 열이 없어 질문이 503(`DATABASE_UNAVAILABLE`)으로 실패한다. DB는 이 프로젝트 전용 Docker volume과 localhost:55432를 쓴다. `scripts/compose.sh`는 `docker compose`와 `docker-compose`를 모두 지원한다.
+`start`는 기존 관리 서버와 다른 인증키를 감지하면 중지 후 재시작하도록 안내한다. `configure` 전에 모델 서버를 실행했다면 `scripts/local-models.sh stop` 후 다시 시작한다. `init`은 SQL migration과 LangGraph checkpoint 테이블을 설치한다. API 시작 자체는 DDL을 실행하지 않으므로, 코드를 업데이트한 뒤에도 `init`을 다시 실행한다. 빠뜨리면 새 열이 없어 질문이 503(`DATABASE_UNAVAILABLE`)으로 실패한다. 문서 제목을 임베딩·재순위에 넣도록 바뀐 이번 업데이트 뒤에는 로컬 모델 서버를 켠 상태에서 `uv run economy-flow-rag reindex`를 한 번 실행해야 한다. 빠뜨리면 새 처리 버전(`doc-section-800-overlap100-kiwi-v2-title`) 인덱스가 없어 검색 결과가 비어 있다. 이미 인덱스가 있는 문서만 다시 임베딩하며 이전 인덱스는 지우지 않고, 다시 실행해도 새로 만드는 것이 없다. DB는 이 프로젝트 전용 Docker volume과 localhost:55432를 쓴다. `scripts/compose.sh`는 `docker compose`와 `docker-compose`를 모두 지원한다.
 
 질문하려면 먼저 5절의 `collect`로 문서를 한 번 수집한다.
 
@@ -136,6 +136,7 @@ scripts/compose.sh --profile app up --build -d
 ```bash
 uv run economy-flow-rag collect                       # 설정된 모든 출처를 한 번 수집
 uv run economy-flow-rag collect-link URL --metadata metadata.json
+uv run economy-flow-rag reindex                       # 현재 처리 버전 인덱스가 없는 문서를 제목 포함으로 다시 임베딩
 uv run economy-flow-rag schedule --output ~/Library/LaunchAgents/dev.holali.economy-flow-rag.collect.plist
 ```
 

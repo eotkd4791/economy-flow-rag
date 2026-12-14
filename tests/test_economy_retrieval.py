@@ -80,3 +80,16 @@ async def test_content_that_returns_to_an_earlier_version_is_searched_again(
     assert again.version_id == first.version_id and not again.created
     found = await retrieve(empty_schema, FakeModels(), "금리")
     assert [item.content for item in found] == ["동결했다."]
+
+
+async def test_reranker_receives_the_title_before_the_content(empty_schema: str) -> None:
+    await seed(empty_schema)
+    seen: list[list[str]] = []
+
+    class Recording(FakeModels):
+        async def rerank(self, query: str, documents: list[str]) -> list[tuple[int, float]]:
+            seen.append(documents)
+            return await super().rerank(query, documents)
+
+    await retrieve(empty_schema, Recording(), "금리", company_code="005930")
+    assert seen == [["통화정책방향\n기준금리를 동결했다."]]

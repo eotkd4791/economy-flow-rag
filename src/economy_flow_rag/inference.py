@@ -92,12 +92,14 @@ class LocalInference:
             vectors[index] = [float(v) / norm for v in values]
         return [vectors[index] for index in range(len(texts))]
 
-    async def embed_documents(self, texts: list[str]) -> list[list[float]]:
+    async def embed_documents(self, title: str, texts: list[str]) -> list[list[float]]:
         if not texts or len(texts) > 16:
             raise InferenceError("Embedding batch must contain 1..16 documents")
+        title = title[:1000]
+        self._text(title, 1000)
         for text in texts:
             self._text(text, 4000)
-        return await self._embed([f"title: none | text: {text}" for text in texts])
+        return await self._embed([f"title: {title} | text: {text}" for text in texts])
 
     async def embed_query(self, text: str) -> list[float]:
         self._text(text, 2000)

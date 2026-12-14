@@ -23,7 +23,7 @@ class Inference(DocumentEmbedder, SearchInference, Protocol): ...
 
 
 def document_processing_version(inference: EmbeddingIdentity) -> str:
-    return f"doc-section-800-overlap100-kiwi-v1:{inference.fingerprint}"
+    return f"doc-section-800-overlap100-kiwi-v2-title:{inference.fingerprint}"
 
 
 @lru_cache(maxsize=1)
@@ -169,7 +169,9 @@ async def retrieve(
     if not fused:
         return []
     ordered = [candidates[key] for key, _ in fused]
-    rankings = await inference.rerank(query, [item.content for item in ordered])
+    rankings = await inference.rerank(
+        query, [f"{item.title[:1000]}\n{item.content}" for item in ordered]
+    )
     seen: set[int] = set()
     result = []
     for index, score in rankings:
