@@ -96,7 +96,7 @@ def test_issues_sharing_one_window_count_once() -> None:
 
 
 def test_a_tiny_negative_average_prints_without_a_minus_sign() -> None:
-    moves = [move("-0.004", day=1), move("0", day=2)]
+    moves = [move("-0.01", day=1), move("0", day=2), move("0", day=3)]
     (average,) = average_moves(moves)
     assert str(average.average_excess_pct_point) == "0.00"
     assert "초과 +0.00%p" in describe_moves(moves).splitlines()[-1]
