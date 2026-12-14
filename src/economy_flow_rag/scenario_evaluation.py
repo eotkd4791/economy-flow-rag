@@ -2,10 +2,11 @@
 
 import asyncio
 import json
+import logging
 import time
 from collections import Counter
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from collections.abc import AsyncIterator, Iterator
+from contextlib import asynccontextmanager, contextmanager
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -58,6 +59,8 @@ from economy_flow_rag.workflow_state import serialize_message, serialize_prefere
 
 DEFAULT_WORLD = Path("tests/fixtures/economy/evaluation/scenario_world.json")
 KRX_SOURCE = "https://data.krx.co.kr/"
+CALL_EVENTS = frozenset({"gemini_call", "model_call"})
+CALL_LOGGERS = ("economy_flow_rag.gemini", "economy_flow_rag.anthropic_model")
 
 
 class WorldDocument(BaseModel):
@@ -124,6 +127,61 @@ class RetrievalOnly:
         repair: bool = False,
     ) -> AnswerDraft:
         return AnswerDraft(status="insufficient_evidence", answer="", citations=[])
+
+
+class UsageMeter(logging.Handler):
+    """Sums the adapters' per-call log records; a missing token count adds 0 but the call counts."""
+
+    def __init__(self) -> None:
+        super().__init__(logging.INFO)
+        self.calls = self.input_tokens = self.output_tokens = 0
+
+    def emit(self, record: logging.LogRecord) -> None:
+        if record.getMessage() not in CALL_EVENTS:
+            return
+        self.calls += 1
+        self.input_tokens += getattr(record, "input_tokens", None) or 0
+        self.output_tokens += getattr(record, "output_tokens", None) or 0
+
+    def take(self) -> dict[str, int]:
+        """Return the usage since the last call and start counting again."""
+        usage = {
+            "calls": self.calls,
+            "input_tokens": self.input_tokens,
+            "output_tokens": self.output_tokens,
+        }
+        self.calls = self.input_tokens = self.output_tokens = 0
+        return usage
+
+
+@contextmanager
+def metered() -> Iterator[UsageMeter]:
+    """Capture the adapter call logs for the run; console output is unchanged.
+
+    The adapter loggers are raised to INFO and stop propagating so the CLI's root handler
+    does not print them; handler, level and propagation are restored on exit.
+    """
+    meter = UsageMeter()
+    loggers = [logging.getLogger(name) for name in CALL_LOGGERS]
+    saved = [(item.level, item.propagate) for item in loggers]
+    for item in loggers:
+        item.addHandler(meter)
+        item.setLevel(logging.INFO)
+        item.propagate = False
+    try:
+        yield meter
+    finally:
+        for item, (level, propagate) in zip(loggers, saved, strict=True):
+            item.removeHandler(meter)
+            item.setLevel(level)
+            item.propagate = propagate
+
+
+def total_usage(rows: list[dict[str, Any]]) -> dict[str, int]:
+    return {
+        key: sum(row["usage"][key] for row in rows)
+        for key in ("calls", "input_tokens", "output_tokens")
+    }
 
 
 def instrument(key: str, name: str = "") -> Instrument:
@@ -312,55 +370,57 @@ async def evaluate_scenarios(
         payload = {**extra, "results": rows}
         output.write_text(json.dumps(payload, ensure_ascii=False, indent=2))
 
-    try:
-        async with scratch_schema(settings.database_url) as (schema, dsn):
-            scoped = settings.model_copy(update={"database_url": dsn})
-            await migrate(dsn)
-            async with AsyncPostgresSaver.from_conn_string(dsn) as saver:
-                await saver.setup()
-                sources = await seed_world(dsn, scoped, inference, loaded, world)
-                graph = build_workflow(
-                    generator or RetrievalOnly(),
-                    bind_retriever(dsn, inference),
-                    saver,
-                    stored_market_context(scoped),
-                )
-                for case in cases:
-                    row: dict[str, Any] = {
-                        "id": case.id,
-                        "scenario": case.scenario,
-                        "as_of": case.as_of.isoformat(),
-                        "known_gap": case.known_gap,
-                    }
-                    try:
-                        turns = await run_case(graph, case)
-                    except (GenerationQuota, GenerationRejected):
-                        raise
-                    except GenerationError as error:
-                        row.update(status="error", passed=False, reason=str(error))
-                    else:
-                        verdicts = (
-                            judge(case, turns[-1]["response"], sources) if generator else None
-                        )
-                        retrieved = turns[-1]["retrieved_urls"]
-                        row.update(
-                            status="measured",
-                            judges=verdicts,
-                            passed=passed(verdicts) if verdicts else None,
-                            expected_urls_retrieved=None
-                            if generator
-                            else {url: url in retrieved for url in case.expected_source_urls},
-                            turns=turns,
-                        )
-                    rows.append(row)
-                    write({"complete": False, "schema": schema})
-                    if generator:
-                        await asyncio.sleep(pause)
-    except (GenerationQuota, GenerationRejected, InferenceError) as error:
-        stopped = f"{type(error).__name__}: {error}"
-    finally:
-        if search_inference is None:
-            await inference.aclose()
+    with metered() as meter:
+        try:
+            async with scratch_schema(settings.database_url) as (schema, dsn):
+                scoped = settings.model_copy(update={"database_url": dsn})
+                await migrate(dsn)
+                async with AsyncPostgresSaver.from_conn_string(dsn) as saver:
+                    await saver.setup()
+                    sources = await seed_world(dsn, scoped, inference, loaded, world)
+                    graph = build_workflow(
+                        generator or RetrievalOnly(),
+                        bind_retriever(dsn, inference),
+                        saver,
+                        stored_market_context(scoped),
+                    )
+                    for case in cases:
+                        row: dict[str, Any] = {
+                            "id": case.id,
+                            "scenario": case.scenario,
+                            "as_of": case.as_of.isoformat(),
+                            "known_gap": case.known_gap,
+                        }
+                        try:
+                            turns = await run_case(graph, case)
+                        except (GenerationQuota, GenerationRejected):
+                            raise
+                        except GenerationError as error:
+                            row.update(status="error", passed=False, reason=str(error))
+                        else:
+                            verdicts = (
+                                judge(case, turns[-1]["response"], sources) if generator else None
+                            )
+                            retrieved = turns[-1]["retrieved_urls"]
+                            row.update(
+                                status="measured",
+                                judges=verdicts,
+                                passed=passed(verdicts) if verdicts else None,
+                                expected_urls_retrieved=None
+                                if generator
+                                else {url: url in retrieved for url in case.expected_source_urls},
+                                turns=turns,
+                            )
+                        row["usage"] = meter.take()
+                        rows.append(row)
+                        write({"complete": False, "schema": schema})
+                        if generator:
+                            await asyncio.sleep(pause)
+        except (GenerationQuota, GenerationRejected, InferenceError) as error:
+            stopped = f"{type(error).__name__}: {error}"
+        finally:
+            if search_inference is None:
+                await inference.aclose()
     for case in cases[len(rows) :]:
         rows.append(
             {
@@ -369,6 +429,7 @@ async def evaluate_scenarios(
                 "status": "not_measured",
                 "passed": None,
                 "reason": stopped,
+                "usage": {"calls": 0, "input_tokens": 0, "output_tokens": 0},
             }
         )
     judged = generator is not None
@@ -384,6 +445,7 @@ async def evaluate_scenarios(
             "gemini_model": generator_model(settings, generator),
             "generation_model": generation_model(settings, generator),
             "summary": summarize(rows) if judged else None,
+            "usage": total_usage(rows),
         }
     )
     return json.loads(output.read_text())
