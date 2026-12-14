@@ -37,7 +37,7 @@ from economy_flow_rag.generation import (
     GenerationQuota,
     GenerationRejected,
 )
-from economy_flow_rag.generation_factory import generator_model, generator_name
+from economy_flow_rag.generation_factory import generation_model, generator_model, generator_name
 from economy_flow_rag.inference import InferenceError, LocalInference
 from economy_flow_rag.interfaces import DocumentEmbedder, Generator, RuntimeInference
 from economy_flow_rag.issues import link_issue
@@ -382,6 +382,7 @@ async def evaluate_scenarios(
             "embedding_model": inference.fingerprint,
             "generator": generator_name(generator),
             "gemini_model": generator_model(settings, generator),
+            "generation_model": generation_model(settings, generator),
             "summary": summarize(rows) if judged else None,
         }
     )

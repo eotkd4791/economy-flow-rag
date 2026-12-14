@@ -10,7 +10,7 @@
 ## 그다음 계약을 만족하는 구현을 읽는다
 
 - 검색의 구현은 [retrieval.py](../src/economy_flow_rag/retrieval.py)다. Kiwi 키워드·pgvector 정확 검색 → RRF → 로컬 rerank를 수행한다.
-- 생성의 구현은 [generation.py](../src/economy_flow_rag/generation.py)의 `ModelGenerator`다. 질문 해석과 근거 기반 초안을 만들고 quote_index를 원문에 매핑한다. 모델 호출은 `StructuredModel` Protocol 뒤에 있고, 실제 구현은 [gemini.py](../src/economy_flow_rag/gemini.py) 어댑터다. 공급자는 [generation_factory.py](../src/economy_flow_rag/generation_factory.py)가 `GENERATION_PROVIDER`로 고른다(ADR 0007).
+- 생성의 구현은 [generation.py](../src/economy_flow_rag/generation.py)의 `ModelGenerator`다. 질문 해석과 근거 기반 초안을 만들고 quote_index를 원문에 매핑한다. 모델 호출은 `StructuredModel` Protocol 뒤에 있고, 실제 구현은 [gemini.py](../src/economy_flow_rag/gemini.py)와 [anthropic_model.py](../src/economy_flow_rag/anthropic_model.py) 어댑터다. 공급자는 [generation_factory.py](../src/economy_flow_rag/generation_factory.py)가 `GENERATION_PROVIDER`로 고른다(ADR 0007).
 - 로컬 모델의 구현은 [inference.py](../src/economy_flow_rag/inference.py)다. HTTP 모델 identity·차원·정규화·리랭커 인덱스를 검사한다.
 - 출처 검증의 구현은 [answer_validation.py](../src/economy_flow_rag/answer_validation.py)다. 출력 schema가 맞는 것과 인용이 실제 검색 원문에 존재하는 것은 별개의 검사다. 검증 통과는 주장의 의미적 정답을 보장하지 않는다.
 - [api_runtime.py](../src/economy_flow_rag/api_runtime.py)가 실제 구현을 선택하고 준비·종료한다. [api_routes.py](../src/economy_flow_rag/api_routes.py)에서 lock → claim → workflow → complete 순서를 읽고, [database.py](../src/economy_flow_rag/database.py)에서 저장·멱등성·복구를 확인한다.

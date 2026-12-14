@@ -15,6 +15,7 @@ from economy_flow_rag.generation import (
 from economy_flow_rag.generation_factory import (
     build_generator,
     generation_key_error,
+    generation_model,
     generator_model,
     generator_name,
 )
@@ -120,11 +121,28 @@ def test_generator_model_is_none_for_a_non_gemini_model() -> None:
     assert generator_model(Settings(), ModelGenerator(FakeModel({}))) is None
 
 
+async def test_generation_model_names_the_model_of_each_provider() -> None:
+    settings = Settings(gemini_model="gem-x", anthropic_model="claude-x")
+    gemini = build_generator(settings)
+    claude = build_generator(settings.model_copy(update={"generation_provider": "anthropic"}))
+    try:
+        assert generation_model(settings, gemini) == "gem-x"
+        assert generation_model(settings, claude) == "claude-x"
+        assert generator_model(settings, claude) is None
+        assert generation_model(settings, ModelGenerator(FakeModel({}))) is None
+        assert generation_model(settings, None) is None
+    finally:
+        await gemini.aclose()
+        await claude.aclose()
+
+
 def test_provider_is_selected_by_setting_and_unknown_values_are_refused(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("GENERATION_PROVIDER", "gemini")
     assert Settings().generation_provider == "gemini"
+    monkeypatch.setenv("GENERATION_PROVIDER", "anthropic")
+    assert Settings().generation_provider == "anthropic"
     monkeypatch.setenv("GENERATION_PROVIDER", "other")
     with pytest.raises(ValidationError):
         Settings()

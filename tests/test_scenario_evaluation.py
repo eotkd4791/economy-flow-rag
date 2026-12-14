@@ -234,6 +234,7 @@ async def test_case_runs_through_the_workflow_and_matches_the_oracle(tmp_path: P
     assert row["passed"] is True, row["judges"]
     assert row["judges"]["moves_ok"] and row["judges"]["disclaimer_ok"]
     assert result["complete"] and result["measurement_status"] == "measured"
+    assert result["gemini_model"] is None and result["generation_model"] is None
     assert result["summary"] == {
         "by_scenario": {"S2": {"passed": 1, "cases": 1, "errors": 0}},
         "passed": 1,
