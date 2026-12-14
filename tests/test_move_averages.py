@@ -94,3 +94,10 @@ def test_issues_sharing_one_window_count_once() -> None:
     (average,) = average_moves([*moves, move("2.00")])
     assert average.sample_size == 2 and average.average_excess_pct_point == Decimal("1.50")
 
+
+def test_a_tiny_negative_average_prints_without_a_minus_sign() -> None:
+    moves = [move("-0.004", day=1), move("0", day=2)]
+    (average,) = average_moves(moves)
+    assert str(average.average_excess_pct_point) == "0.00"
+    assert "초과 +0.00%p" in describe_moves(moves).splitlines()[-1]
+    assert "-0.00" not in describe_moves(moves)

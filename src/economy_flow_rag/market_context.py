@@ -55,13 +55,13 @@ def stored_market_context(settings: Settings) -> MarketContext:
     return context
 
 
+def _rounded(value: Decimal) -> Decimal:
+    return value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP) + 0
+
+
 def _percent(value: Decimal | None) -> str:
     assert value is not None
-    return f"{value.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP):+}"
-
-
-def _rounded(value: Decimal) -> Decimal:
-    return value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    return f"{_rounded(value):+}"
 
 
 def average_warning(sample_size: int) -> str:
