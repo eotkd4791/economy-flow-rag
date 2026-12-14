@@ -17,6 +17,8 @@ from economy_flow_rag.settings import Settings
 logger = logging.getLogger(__name__)
 
 THINKING_HEADROOM = 4096
+NO_CREDENTIALS = "Claude credentials are not available"
+AUTH_TYPE_ERROR_PREFIX = "Could not resolve authentication method"
 
 
 class AnthropicModel:
@@ -24,7 +26,11 @@ class AnthropicModel:
 
     def __init__(self, settings: Settings):
         self.settings = settings
-        self.client = anthropic.AsyncAnthropic(timeout=settings.http_timeout, max_retries=0)
+        self.client: anthropic.AsyncAnthropic | None
+        try:
+            self.client = anthropic.AsyncAnthropic(timeout=settings.http_timeout, max_retries=0)
+        except anthropic.AnthropicError:
+            self.client = None
 
     async def structured(
         self,
@@ -34,11 +40,14 @@ class AnthropicModel:
         max_tokens: int,
     ) -> ResponseModel:
         """Adaptive thinking counts toward max_tokens, so THINKING_HEADROOM is added to the cap."""
+        client = self.client
+        if client is None:
+            raise GenerationRejected(NO_CREDENTIALS)
         for attempt in range(self.settings.max_retries + 1):
             started = time.monotonic()
             try:
                 async with asyncio.timeout(self.settings.http_timeout):
-                    response = await self.client.messages.parse(
+                    response = await client.messages.parse(
                         model=self.settings.anthropic_model,
                         max_tokens=max_tokens + THINKING_HEADROOM,
                         system=system,
@@ -78,8 +87,15 @@ class AnthropicModel:
                     raise GenerationError("Claude is unavailable") from error
             except ValidationError as error:
                 raise GenerationError("Claude returned invalid structured output") from error
+            except TypeError as error:
+                if not str(error).startswith(AUTH_TYPE_ERROR_PREFIX):
+                    raise
+                raise GenerationRejected(NO_CREDENTIALS) from error
+            except anthropic.AnthropicError as error:
+                raise GenerationRejected("Claude request failed") from error
             await asyncio.sleep(0.5 * 2**attempt)
         raise GenerationError("Claude unavailable")
 
     async def aclose(self) -> None:
-        await self.client.close()
+        if self.client is not None:
+            await self.client.close()

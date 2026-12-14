@@ -1,3 +1,4 @@
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
 
@@ -7,8 +8,10 @@ from anthropic import (
     APIConnectionError,
     APIStatusError,
     APITimeoutError,
+    AnthropicError,
     AsyncAnthropic,
     AuthenticationError,
+    CredentialsError,
     RateLimitError,
 )
 
@@ -169,3 +172,45 @@ async def test_factory_builds_the_anthropic_adapter_without_a_key_check() -> Non
         assert isinstance(generator.model, AnthropicModel)
     finally:
         await generator.aclose()
+
+
+@pytest.fixture
+def no_credentials(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    for name in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_PROFILE"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("ANTHROPIC_CONFIG_DIR", str(tmp_path / "missing"))
+
+
+async def test_missing_credentials_are_rejected_at_call_time(no_credentials: None) -> None:
+    model = AnthropicModel(Settings(_env_file=None, max_retries=0))
+    try:
+        with pytest.raises(GenerationRejected):
+            await model.structured("s", "c", ResolvedQuestion, 10)
+    finally:
+        await model.aclose()
+
+
+async def test_missing_credentials_do_not_break_construction(
+    no_credentials: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(*_: object, **__: object) -> None:
+        raise CredentialsError("no profile")
+
+    monkeypatch.setattr("economy_flow_rag.anthropic_model.anthropic.AsyncAnthropic", refuse)
+    model = AnthropicModel(Settings(_env_file=None))
+    with pytest.raises(GenerationRejected):
+        await model.structured("s", "c", ResolvedQuestion, 10)
+    await model.aclose()
+
+
+async def test_an_unrelated_type_error_is_not_swallowed(monkeypatch: pytest.MonkeyPatch) -> None:
+    model, _ = adapter([TypeError("boom")], monkeypatch)
+    with pytest.raises(TypeError):
+        await model.structured("s", "c", ResolvedQuestion, 10)
+
+
+async def test_an_unknown_sdk_error_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
+    model, _ = adapter([AnthropicError("odd")], monkeypatch)
+    with pytest.raises(GenerationRejected):
+        await model.structured("s", "c", ResolvedQuestion, 10)
