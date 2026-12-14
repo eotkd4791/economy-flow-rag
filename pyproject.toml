@@ -23,7 +23,7 @@ dependencies = [
   "pykrx>=1.2,<2",
   "yfinance>=0.2,<2",
   "pandas>=2.2,<4",
-  "anthropic>=2.20.0",
+  "anthropic>=2.20,<3",
 ]
 [project.scripts]
 economy-flow-rag = "economy_flow_rag.cli:app"
