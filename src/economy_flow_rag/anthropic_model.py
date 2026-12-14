@@ -3,8 +3,7 @@ import logging
 import time
 
 import anthropic
-from anthropic.lib._parse._transform import transformed_json_schema
-from pydantic import TypeAdapter, ValidationError
+from pydantic import ValidationError
 
 from economy_flow_rag.generation import (
     GenerationError,
@@ -45,7 +44,7 @@ class AnthropicModel:
         client = self.client
         if client is None:
             raise GenerationRejected(NO_CREDENTIALS)
-        output_schema = transformed_json_schema(TypeAdapter(schema))
+        output_schema = anthropic.transform_schema(schema.model_json_schema())
         for attempt in range(self.settings.max_retries + 1):
             started = time.monotonic()
             try:
