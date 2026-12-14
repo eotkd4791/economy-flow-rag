@@ -3,7 +3,8 @@ import logging
 import time
 
 import anthropic
-from pydantic import ValidationError
+from anthropic.lib._parse._transform import transformed_json_schema
+from pydantic import TypeAdapter, ValidationError
 
 from economy_flow_rag.generation import (
     GenerationError,
@@ -43,18 +44,21 @@ class AnthropicModel:
         client = self.client
         if client is None:
             raise GenerationRejected(NO_CREDENTIALS)
+        output_schema = transformed_json_schema(TypeAdapter(schema))
         for attempt in range(self.settings.max_retries + 1):
             started = time.monotonic()
             try:
                 async with asyncio.timeout(self.settings.http_timeout):
-                    response = await client.messages.parse(
+                    response = await client.messages.create(
                         model=self.settings.anthropic_model,
                         max_tokens=max_tokens + THINKING_HEADROOM,
                         system=system,
                         messages=[{"role": "user", "content": content}],
-                        output_format=schema,
                         thinking={"type": "adaptive"},
-                        output_config={"effort": self.settings.anthropic_effort},
+                        output_config={
+                            "effort": self.settings.anthropic_effort,
+                            "format": {"type": "json_schema", "schema": output_schema},
+                        },
                     )
                 logger.info(
                     "model_call",
@@ -69,9 +73,12 @@ class AnthropicModel:
                     raise GenerationRejected("Claude refused the request")
                 if response.stop_reason == "max_tokens":
                     raise GenerationError("Claude output was cut off at max_tokens")
-                if response.parsed_output is None:
+                text = next(
+                    (block.text for block in response.content if block.type == "text"), None
+                )
+                if text is None:
                     raise GenerationError("Claude returned no structured output")
-                return response.parsed_output
+                return schema.model_validate_json(text)
             except (TimeoutError, anthropic.APITimeoutError) as error:
                 if attempt == self.settings.max_retries:
                     raise GenerationTimeout("Claude request timed out") from error

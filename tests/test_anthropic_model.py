@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
@@ -5,15 +6,16 @@ from typing import Any, cast
 import httpx2
 import pytest
 from anthropic import (
+    AnthropicError,
     APIConnectionError,
     APIStatusError,
     APITimeoutError,
-    AnthropicError,
     AsyncAnthropic,
     AuthenticationError,
     CredentialsError,
     RateLimitError,
 )
+from anthropic.types import Message
 
 from economy_flow_rag.anthropic_model import THINKING_HEADROOM, AnthropicModel
 from economy_flow_rag.generation import (
@@ -34,15 +36,26 @@ def status_error(kind: type[APIStatusError], status: int) -> APIStatusError:
     return kind("no", response=httpx2.Response(status, request=REQUEST), body=None)
 
 
-def reply(
-    parsed: ResolvedQuestion | None = ANSWER,
-    stop_reason: str = "end_turn",
-) -> SimpleNamespace:
-    return SimpleNamespace(
-        parsed_output=parsed,
-        stop_reason=stop_reason,
-        usage=SimpleNamespace(input_tokens=3, output_tokens=5),
-    )
+def message_body(stop_reason: str, content: list[dict[str, Any]]) -> dict[str, Any]:
+    return {
+        "id": "msg_x",
+        "type": "message",
+        "role": "assistant",
+        "model": "claude-haiku-5-5",
+        "content": content,
+        "stop_reason": stop_reason,
+        "stop_sequence": None,
+        "usage": {"input_tokens": 3, "output_tokens": 5},
+    }
+
+
+def text_block(text: str) -> dict[str, Any]:
+    return {"type": "text", "text": text}
+
+
+def reply(stop_reason: str = "end_turn", text: str | None = None) -> Message:
+    text = ANSWER.model_dump_json() if text is None else text
+    return Message.model_validate(message_body(stop_reason, [text_block(text)]))
 
 
 class FakeMessages:
@@ -50,12 +63,12 @@ class FakeMessages:
         self.outcomes = outcomes
         self.requests: list[dict[str, Any]] = []
 
-    async def parse(self, **request: Any) -> SimpleNamespace:
+    async def create(self, **request: Any) -> Message:
         self.requests.append(request)
         outcome = self.outcomes.pop(0)
         if isinstance(outcome, BaseException):
             raise outcome
-        assert isinstance(outcome, SimpleNamespace)
+        assert isinstance(outcome, Message)
         return outcome
 
 
@@ -81,8 +94,8 @@ async def test_success_sends_adaptive_thinking_effort_and_no_temperature(
     request = messages.requests[0]
     assert request["model"] == "claude-haiku-5-5"
     assert request["thinking"] == {"type": "adaptive"}
-    assert request["output_config"] == {"effort": "medium"}
-    assert request["output_format"] is ResolvedQuestion
+    assert request["output_config"]["effort"] == "medium"
+    assert request["output_config"]["format"]["type"] == "json_schema"
     assert request["max_tokens"] == 600 + THINKING_HEADROOM
     assert request["system"] == "system"
     assert request["messages"] == [{"role": "user", "content": "content"}]
@@ -92,7 +105,7 @@ async def test_success_sends_adaptive_thinking_effort_and_no_temperature(
 async def test_default_effort_is_low(monkeypatch: pytest.MonkeyPatch) -> None:
     model, messages = adapter([reply()], monkeypatch)
     await model.structured("s", "c", ResolvedQuestion, 10)
-    assert messages.requests[0]["output_config"] == {"effort": "low"}
+    assert messages.requests[0]["output_config"]["effort"] == "low"
 
 
 async def test_a_retryable_failure_is_retried_then_succeeds(
@@ -145,23 +158,71 @@ async def test_a_400_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
         await model.structured("s", "c", ResolvedQuestion, 10)
 
 
-async def test_refusal_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
-    model, _ = adapter([reply(parsed=None, stop_reason="refusal")], monkeypatch)
+async def test_missing_text_block_is_an_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    empty = Message.model_validate(message_body("end_turn", []))
+    model, _ = adapter([empty], monkeypatch)
+    with pytest.raises(GenerationError):
+        await model.structured("s", "c", ResolvedQuestion, 10)
+
+
+async def wire_call(
+    body: dict[str, Any], captured: list[dict[str, Any]] | None = None
+) -> ResolvedQuestion:
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        if captured is not None:
+            captured.append(json.loads(request.content))
+        return httpx2.Response(200, json=body)
+
+    model = AnthropicModel(Settings(max_retries=0))
+    assert model.client is not None
+    await model.client.close()
+    model.client = AsyncAnthropic(
+        api_key="fake",
+        max_retries=0,
+        http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(handler)),
+    )
+    try:
+        return await model.structured("s", "c", ResolvedQuestion, 10)
+    finally:
+        await model.aclose()
+
+
+async def test_wire_refusal_with_text_is_rejected() -> None:
+    body = message_body("refusal", [text_block("I can't help with that.")])
     with pytest.raises(GenerationRejected):
-        await model.structured("s", "c", ResolvedQuestion, 10)
+        await wire_call(body)
 
 
-async def test_max_tokens_stop_is_an_error(monkeypatch: pytest.MonkeyPatch) -> None:
-    model, _ = adapter([reply(stop_reason="max_tokens")], monkeypatch)
+async def test_wire_empty_refusal_is_rejected() -> None:
+    with pytest.raises(GenerationRejected):
+        await wire_call(message_body("refusal", []))
+
+
+async def test_wire_max_tokens_partial_json_is_an_error() -> None:
+    body = message_body("max_tokens", [text_block('{"query": "삼성')])
     with pytest.raises(GenerationError) as raised:
-        await model.structured("s", "c", ResolvedQuestion, 10)
+        await wire_call(body)
     assert type(raised.value) is GenerationError
 
 
-async def test_missing_parsed_output_is_an_error(monkeypatch: pytest.MonkeyPatch) -> None:
-    model, _ = adapter([reply(parsed=None)], monkeypatch)
-    with pytest.raises(GenerationError):
-        await model.structured("s", "c", ResolvedQuestion, 10)
+async def test_wire_invalid_output_is_an_error() -> None:
+    body = message_body("end_turn", [text_block(json.dumps({"query": "x" * 2001}))])
+    with pytest.raises(GenerationError) as raised:
+        await wire_call(body)
+    assert type(raised.value) is GenerationError
+
+
+async def test_wire_success_skips_a_leading_thinking_block_and_sends_the_contract() -> None:
+    thinking = {"type": "thinking", "thinking": "t", "signature": "s"}
+    body = message_body("end_turn", [thinking, text_block(ANSWER.model_dump_json())])
+    sent: list[dict[str, Any]] = []
+    assert await wire_call(body, sent) == ANSWER
+    request = sent[0]
+    assert request["thinking"] == {"type": "adaptive"}
+    assert request["output_config"]["effort"] == "low"
+    assert request["output_config"]["format"]["type"] == "json_schema"
+    assert request["output_config"]["format"]["schema"]["properties"]["query"]
+    assert not {"temperature", "top_p", "top_k"} & request.keys()
 
 
 async def test_factory_builds_the_anthropic_adapter_without_a_key_check() -> None:
@@ -183,7 +244,7 @@ def no_credentials(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
 
 
 async def test_missing_credentials_are_rejected_at_call_time(no_credentials: None) -> None:
-    model = AnthropicModel(Settings(_env_file=None, max_retries=0))
+    model = AnthropicModel(Settings(max_retries=0))
     try:
         with pytest.raises(GenerationRejected):
             await model.structured("s", "c", ResolvedQuestion, 10)
@@ -198,7 +259,7 @@ async def test_missing_credentials_do_not_break_construction(
         raise CredentialsError("no profile")
 
     monkeypatch.setattr("economy_flow_rag.anthropic_model.anthropic.AsyncAnthropic", refuse)
-    model = AnthropicModel(Settings(_env_file=None))
+    model = AnthropicModel(Settings())
     with pytest.raises(GenerationRejected):
         await model.structured("s", "c", ResolvedQuestion, 10)
     await model.aclose()
