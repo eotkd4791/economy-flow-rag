@@ -88,7 +88,7 @@ ROLLBACK;
 
 ## 25–40분: Gemini가 설명하고 코드가 출처를 검사하기
 
-[워크플로](../src/economy_flow_rag/workflow.py)의 `build_workflow`와 [Gemini adapter](../src/economy_flow_rag/gemini.py)의 `resolve`, `answer`를 읽는다. 흐름은 질의 해석 → 검색·재평가 → 생성 → 검증이다. 첫 독립 질문은 질의 해석 호출을 생략한다. 후속 질문은 최근 대화를 참조해 독립적인 검색 질문으로 바꾼다. 생성에는 매번 새로 검색한 근거를 제공하며 과거 assistant 답변을 금융 사실로 재사용하지 않는다. Gemini는 `chunk_id`와 `quote_index`를 선택하고 서버가 원문 발췌를 매핑한다. 모델이 발췌를 직접 복사하다 표현을 바꾸는 오류를 피하는 구조다.
+[워크플로](../src/economy_flow_rag/workflow.py)의 `build_workflow`와 [ModelGenerator](../src/economy_flow_rag/generation.py)의 `resolve`, `answer`를 읽는다. 실제 모델 호출은 [Gemini adapter](../src/economy_flow_rag/gemini.py)의 `structured`다. 흐름은 질의 해석 → 검색·재평가 → 생성 → 검증이다. 첫 독립 질문은 질의 해석 호출을 생략한다. 후속 질문은 최근 대화를 참조해 독립적인 검색 질문으로 바꾼다. 생성에는 매번 새로 검색한 근거를 제공하며 과거 assistant 답변을 금융 사실로 재사용하지 않는다. 모델은 `chunk_id`와 `quote_index`를 선택하고 서버가 원문 발췌를 매핑한다. 모델이 발췌를 직접 복사하다 표현을 바꾸는 오류를 피하는 구조다.
 
 ```bash
 uv run economy-flow-rag ask '삼성전자 최근 공시에서 메모리 사업 전망은?' --company-code 005930

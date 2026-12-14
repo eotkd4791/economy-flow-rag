@@ -39,7 +39,7 @@ x.com·Threads·토스증권·네이버 블로그·Seeking Alpha처럼 자동 �
 - [workflow](src/economy_flow_rag/workflow.py)는 LangGraph의 네 단계(resolve → retrieve → generate → validate)다. 상태는 PostgreSQL checkpoint에 저장되어 프로세스를 다시 띄워도 대화가 이어진다.
 - **질의 해석**: 대화 이력이 있을 때만 Gemini가 질문을 독립 검색 질의로 바꾼다. 검색 자체는 Gemini가 아니라 서버 코드가 한다.
 - **하이브리드 검색**([retrieval.py](src/economy_flow_rag/retrieval.py)): 키워드 검색과 pgvector 코사인 검색을 각각 돌리고 RRF로 합쳐 상위 20개를 고른다. 로컬 Qwen3 리랭커가 이 중 5개를 남긴다.
-- **답변 생성**([gemini.py](src/economy_flow_rag/gemini.py)): Gemini는 인용 문장을 직접 쓰지 않고 `chunk_id`와 `quote_index`만 고른다. 서버가 번호를 원문 문장으로 바꾼다.
+- **답변 생성**([generation.py](src/economy_flow_rag/generation.py)): 모델은 인용 문장을 직접 쓰지 않고 `chunk_id`와 `quote_index`만 고른다. 서버가 번호를 원문 문장으로 바꾼다. 모델 호출만 [gemini.py](src/economy_flow_rag/gemini.py) 어댑터가 맡으므로 모델을 바꿔도 이 로직은 그대로다.
 - **인용 검증**([answer_validation.py](src/economy_flow_rag/answer_validation.py)): 인용이 실제 검색 원문에 있는지 확인한다. 실패하면 한 번 다시 생성하고, 또 실패하면 근거 부족으로 기권한다. 검증 통과는 출처 구조가 맞다는 뜻이고, 주장의 의미적 정답을 보증하지는 않는다.
 - **시세 등락**([market_context.py](src/economy_flow_rag/market_context.py)): 인용된 문서에 연결된 이슈가 있으면 저장된 시세로 1·5·20거래일 등락을 계산해 붙인다. 등락은 인과관계를 뜻하지 않는다고 함께 적는다.
 
