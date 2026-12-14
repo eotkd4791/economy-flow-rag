@@ -191,7 +191,7 @@ uv run economy-flow-rag evaluate-scenarios --live --output data/evaluation-resul
 
 한 번 실행한 값이라 Gemini 응답 변동을 반영하지 않는다. 다음 개선 대상은 S3의 검색 누락과, 주가를 함께 묻는 질문에서 모델이 근거 부족으로 빠지는 문제다.
 
-S1·S4는 기능이 없어 실패가 예상된다. 사례와 판정은 [명세](docs/spec.md)의 "사용자 시나리오와 평가"와 [테스트 계획](docs/test-plan.md)에 있다.
+S4는 기능이 없어 실패가 예상된다. S1은 상대 시점 해석을 구현했으며 위 표는 구현 전 측정이다. 사례와 판정은 [명세](docs/spec.md)의 "사용자 시나리오와 평가"와 [테스트 계획](docs/test-plan.md)에 있다.
 
 기본 `evaluate`는 로컬 검색만 평가하고, `--live`만 Gemini 생성까지 호출한다. 전체 live 평가는 `--maximum`을 생략한다. 평가셋은 [data/evaluation-economy.json](data/evaluation-economy.json)(17건)이다. 지표는 관련 원문 기준 Recall@5·MRR이며, 발췌와 숫자·단위·전망 여부는 원본과 함께 사람이 판독한다. 부분 실행 결과는 `complete:false`이며 서비스 오류를 근거 부족 답변으로 바꾸지 않는다.
 
