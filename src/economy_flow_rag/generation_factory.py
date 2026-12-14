@@ -1,3 +1,5 @@
+from typing import assert_never
+
 from economy_flow_rag.gemini import Gemini
 from economy_flow_rag.generation import ModelGenerator, StructuredModel
 from economy_flow_rag.settings import Settings
@@ -9,6 +11,8 @@ def generation_key_error(settings: Settings) -> str | None:
         case "gemini":
             if not settings.gemini_api_key.get_secret_value():
                 return "Set GEMINI_API_KEY before using --live"
+        case _:
+            assert_never(settings.generation_provider)
     return None
 
 
@@ -16,6 +20,8 @@ def build_model(settings: Settings) -> StructuredModel:
     match settings.generation_provider:
         case "gemini":
             return Gemini(settings)
+        case _:
+            assert_never(settings.generation_provider)
 
 
 def build_generator(settings: Settings) -> ModelGenerator:
