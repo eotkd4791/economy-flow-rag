@@ -60,7 +60,7 @@ uv sync --frozen --python 3.12
 uv run economy-flow-rag configure
 ```
 
-`configure`는 `.env`에 Alice/Bob의 API 접근 토큰과 로컬 모델 서버 인증키를 만든다. 이미 설정된 Gemini 키와 토큰은 덮어쓰지 않고 파일 권한을 600으로 설정한다. `.env`에 `GEMINI_API_KEY`를 직접 넣는다. 키를 채팅·로그·Git에 넣지 않는다. 바꿀 수 있는 설정은 [.env.example](.env.example)에 있다. 모델 기본값은 `gemini-3.5-flash-lite`이며, 사용 가능 여부는 발급한 프로젝트에 따라 다르다. 생성 공급자는 `GENERATION_PROVIDER`로 고르며 지금 가능한 값은 `gemini`(기본값) 하나다. 새 공급자는 어댑터 파일과 설정을 추가하고 `generation_factory.py`의 공급자 분기에 넣는다([ADR 0007](docs/adr/0007-generation-provider-seam.md)).
+`configure`는 `.env`에 Alice/Bob의 API 접근 토큰과 로컬 모델 서버 인증키를 만든다. 이미 설정된 Gemini 키와 토큰은 덮어쓰지 않고 파일 권한을 600으로 설정한다. `.env`에 `GEMINI_API_KEY`를 직접 넣는다. 키를 채팅·로그·Git에 넣지 않는다. 바꿀 수 있는 설정은 [.env.example](.env.example)에 있다. 모델 기본값은 `gemini-3.5-flash-lite`이며, 사용 가능 여부는 발급한 프로젝트에 따라 다르다. 생성 공급자는 `GENERATION_PROVIDER`로 고르며 `gemini`(기본값)와 `anthropic`을 쓸 수 있다. `anthropic`은 모델 `ANTHROPIC_MODEL`(기본 `claude-haiku-5-5`)과 추론 강도 `ANTHROPIC_EFFORT`(기본 `low`)를 받고, 키는 `.env`가 아니라 SDK가 찾는 `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` 또는 `ant auth login` 프로필을 쓴다([ADR 0008](docs/adr/0008-anthropic-generation-provider.md)). 새 공급자는 어댑터 파일과 설정을 추가하고 `generation_factory.py`의 공급자 분기에 넣는다([ADR 0007](docs/adr/0007-generation-provider-seam.md)).
 
 ## 2. 로컬에서 실행
 
