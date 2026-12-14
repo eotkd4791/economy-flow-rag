@@ -36,6 +36,11 @@ FRIDAY = date(2026, 2, 6)
         ("오늘 어제 지난주", TUESDAY, date(2026, 2, 2), (TUESDAY, TUESDAY)),
         ("지난주와 오늘", TUESDAY, None, (date(2026, 1, 26), date(2026, 2, 1))),
         ("금리 흐름 알려줘", TUESDAY, date(2026, 2, 2), None),
+        ("삼성전자 이번 주주총회 안건 알려줘", TUESDAY, None, None),
+        ("지난 주총에서 결의된 배당", TUESDAY, None, None),
+        ("SK하이닉스 지난 주가 흐름", TUESDAY, None, None),
+        ("오늘날 반도체 산업 흐름", TUESDAY, None, None),
+        ("지난주에 나온 발표", MONDAY, None, (date(2026, 2, 2), date(2026, 2, 8))),
         ("yesterday news", TUESDAY, date(2026, 2, 2), None),
     ],
 )

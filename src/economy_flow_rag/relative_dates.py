@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 import psycopg
 
 SEOUL = ZoneInfo("Asia/Seoul")
-EXPRESSION = re.compile(r"오늘|어제|이번\s*주|지난\s*주")
+EXPRESSION = re.compile(r"오늘(?!날)|어제|(?:이번|지난)\s*주(?![가주총식])")
 
 
 def seoul_today(now: datetime | None = None) -> date:
