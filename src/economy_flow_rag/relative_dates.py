@@ -39,8 +39,17 @@ def relative_range(
 
 
 async def previous_session(dsn: str, as_of: date) -> date | None:
-    """The latest KRX session date strictly before `as_of`, None when the calendar has none."""
+    """The latest KRX session date strictly before `as_of`.
+
+    None when the calendar has none or its coverage ends before the day before `as_of`.
+    """
     async with await psycopg.AsyncConnection.connect(dsn) as connection:
+        cursor = await connection.execute(
+            "SELECT max(end_date) FROM market_coverage WHERE market = 'KRX'"
+        )
+        covered = await cursor.fetchone()
+        if not covered or not covered[0] or covered[0] < as_of - timedelta(days=1):
+            return None
         cursor = await connection.execute(
             "SELECT max(session_date) FROM market_sessions WHERE market = 'KRX' "
             "AND session_date < %s",

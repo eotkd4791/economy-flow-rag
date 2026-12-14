@@ -59,9 +59,21 @@ async def test_previous_session_is_the_latest_before_as_of(empty_schema: str) ->
     assert await previous_session(empty_schema, date(2026, 2, 2)) is None
 
 
+async def test_stale_calendar_counts_as_no_calendar(empty_schema: str) -> None:
+    await migrate(empty_schema)
+    friday = date(2026, 2, 13)
+    await save_calendar(empty_schema, "test", "KRX", date(2026, 2, 9), friday, [friday])
+    assert await previous_session(empty_schema, date(2026, 2, 17)) is None
+    assert await previous_session(empty_schema, date(2026, 2, 16)) == friday
+    await save_calendar(
+        empty_schema, "test", "KRX", date(2026, 2, 14), date(2026, 2, 16), [date(2026, 2, 16)]
+    )
+    assert await previous_session(empty_schema, date(2026, 2, 17)) == date(2026, 2, 16)
+
+
 async def seed_dated(dsn: str) -> None:
     await migrate(dsn)
-    await save_calendar(dsn, "test", "KRX", FRIDAY, FRIDAY, [FRIDAY])
+    await save_calendar(dsn, "test", "KRX", FRIDAY, date(2026, 2, 8), [FRIDAY])
     for day in (date(2026, 2, 5), FRIDAY, date(2026, 2, 8), MONDAY):
         await publish_document(
             dsn,
