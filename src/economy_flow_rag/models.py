@@ -5,7 +5,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from economy_flow_rag.documents import SourceType
-from economy_flow_rag.issue_returns import MarketMove
+from economy_flow_rag.issue_returns import MarketMove, MoveAverage
 
 
 class Preferences(BaseModel):
@@ -73,6 +73,7 @@ class Answer(BaseModel):
     citations: list[Citation]
     request_id: UUID
     market_moves: list[MarketMove] = []
+    move_averages: list[MoveAverage] = []
 
 
 class SourceReference(BaseModel):

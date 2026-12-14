@@ -13,7 +13,7 @@ from economy_flow_rag.documents import normalize_url
 from economy_flow_rag.domain import Evidence, HistoryMessage
 from economy_flow_rag.generation import GenerationError, GenerationQuota, GenerationRejected
 from economy_flow_rag.inference import InferenceError
-from economy_flow_rag.market_context import MOVES_HEADING
+from economy_flow_rag.market_context import MOVES_HEADING, average_warning
 from economy_flow_rag.models import AnswerDraft, CitationDraft, Preferences
 from economy_flow_rag.scenario_evaluation import (
     evaluate_scenarios,
@@ -82,6 +82,7 @@ def test_every_judge_has_a_failing_case() -> None:
         "facts_ok": True,
         "source_mix_ok": True,
         "moves_ok": None,
+        "averages_ok": None,
         "disclaimer_ok": None,
     }
     assert passed(judge(case, good, SOURCES))
@@ -118,7 +119,7 @@ def test_moves_are_compared_exactly_after_rounding() -> None:
     ]
     exact[0]["return_pct"] = "1.4285714285714285714285714286"
     exact[0]["excess_pct_point"] = "1.0285714285714285714285714286"
-    answer = f"평균과 표본 한계. {DISCLAIMER}"
+    answer = f"반도체주 등락. {DISCLAIMER}"
     good = {**response([FED], answer), "market_moves": exact}
     assert judge(case, good, SOURCES)["moves_ok"] is True
     assert judge(case, good, SOURCES)["disclaimer_ok"] is True
@@ -127,12 +128,42 @@ def test_moves_are_compared_exactly_after_rounding() -> None:
     assert judge(case, {**good, "market_moves": exact[:5]}, SOURCES)["moves_ok"] is False
     unavailable = [{**exact[0], "return_pct": None}, *exact[1:]]
     assert judge(case, {**good, "market_moves": unavailable}, SOURCES)["moves_ok"] is False
-    assert judge(case, {**good, "answer": "평균과 표본"}, SOURCES)["disclaimer_ok"] is False
-    assert judge(case, {**good, "answer": f"평균\n\n{MOVES_HEADING}\n- 표본"}, SOURCES) == {
-        **judge(case, good, SOURCES),
-        "facts_ok": False,
-    }
+    assert judge(case, {**good, "answer": "반도체주 등락"}, SOURCES)["disclaimer_ok"] is False
+    assert judge(case, good, SOURCES)["facts_ok"] is None
     assert rounded("1.005") == Decimal("1.01") and rounded("-0.005") == Decimal("-0.01")
+
+
+def test_averages_are_compared_with_the_oracle_and_need_the_warning() -> None:
+    case = CASES["s4-fomc-hold-then-hynix"]
+    assert case.known_gap is None
+    averages = [
+        {
+            "instrument": expected.instrument,
+            "benchmark": expected.benchmark,
+            "horizon": expected.horizon,
+            "sample_size": expected.sample_size,
+            "average_excess_pct_point": str(expected.average_excess_pct_point),
+        }
+        for expected in case.expected_averages
+    ]
+    assert [item["average_excess_pct_point"] for item in averages] == ["0.27", "-2.00", "-1.50"]
+    lines = [
+        f"- 평균 {a['instrument']} {a['horizon']}거래일 초과 {a['average_excess_pct_point']}%p "
+        f"({a['benchmark']} 대비): {average_warning(a['sample_size'])}"
+        for a in averages
+    ]
+    answer = "반도체주 등락.\n\n" + "\n".join([MOVES_HEADING, *lines])
+    good = {**response([FED], answer), "move_averages": averages}
+    assert judge(case, good, SOURCES)["averages_ok"] is True
+    off = [{**averages[0], "average_excess_pct_point": "0.26"}, *averages[1:]]
+    assert judge(case, {**good, "move_averages": off}, SOURCES)["averages_ok"] is False
+    few = [{**averages[0], "sample_size": 1}, *averages[1:]]
+    assert judge(case, {**good, "move_averages": few}, SOURCES)["averages_ok"] is False
+    assert judge(case, {**good, "move_averages": averages[:2]}, SOURCES)["averages_ok"] is False
+    assert judge(case, {**good, "answer": "반도체주 등락"}, SOURCES)["averages_ok"] is False
+    echoed = f"{average_warning(2)}\n\n{MOVES_HEADING}\n" + "\n".join(lines[:2])
+    assert judge(case, {**good, "answer": echoed}, SOURCES)["averages_ok"] is False
+    assert judge(case, {**good, "move_averages": []}, SOURCES)["averages_ok"] is False
 
 
 class Models(FakeModels):
@@ -264,7 +295,7 @@ async def test_case_runs_through_the_workflow_and_matches_the_oracle(tmp_path: P
         "errors": 0,
     }
     assert not await schema_exists(result["schema"])
-    generator = Scripted(fomc, "FOMC 동결 뒤 평균은 표본이 적다.")
+    generator = Scripted(fomc, "FOMC 동결 뒤 국내 반도체주의 등락이다.")
     result = await evaluate_scenarios(
         settings(),
         subset(tmp_path, "s4-fomc-hold-then-hynix"),
@@ -278,9 +309,10 @@ async def test_case_runs_through_the_workflow_and_matches_the_oracle(tmp_path: P
     assert row["judges"] == {
         "status_matches": True,
         "cited_urls_ok": True,
-        "facts_ok": True,
+        "facts_ok": None,
         "source_mix_ok": None,
         "moves_ok": True,
+        "averages_ok": True,
         "disclaimer_ok": True,
     }
 
