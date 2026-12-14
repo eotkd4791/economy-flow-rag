@@ -1,4 +1,5 @@
 import json
+import logging
 import os
 from decimal import Decimal
 from pathlib import Path
@@ -198,6 +199,27 @@ class Scripted:
         )
 
 
+class Metered(Scripted):
+    """Emits the adapters' call log records the way Gemini and Claude do."""
+
+    async def answer(
+        self,
+        question: str,
+        evidence: list[Evidence],
+        preferences: Preferences,
+        repair: bool = False,
+    ) -> AnswerDraft:
+        extra = {"stage": "AnswerDraft", "duration_ms": 1}
+        logging.getLogger("economy_flow_rag.gemini").info(
+            "gemini_call", extra={**extra, "input_tokens": 100, "output_tokens": 10}
+        )
+        logging.getLogger("economy_flow_rag.anthropic_model").info(
+            "model_call", extra={**extra, "input_tokens": None, "output_tokens": None}
+        )
+        logging.getLogger("economy_flow_rag.gemini").info("other", extra={"input_tokens": 999})
+        return await super().answer(question, evidence, preferences, repair)
+
+
 def subset(tmp_path: Path, *ids: str) -> Path:
     cases = [item for item in json.loads(FIXTURE.read_text()) if item["id"] in ids]
     path = tmp_path / "cases.json"
@@ -366,3 +388,70 @@ async def test_a_two_turn_case_runs_both_turns_on_one_thread(tmp_path: Path) -> 
     ]
     assert row["passed"] is True
     assert [len(history) for history in generator.histories] == [0, 2]
+
+
+async def test_usage_is_summed_per_case_and_in_total_and_the_handler_is_removed(
+    tmp_path: Path,
+) -> None:
+    loggers = [
+        logging.getLogger(name)
+        for name in ("economy_flow_rag.gemini", "economy_flow_rag.anthropic_model")
+    ]
+    before = [(item.level, item.propagate, list(item.handlers)) for item in loggers]
+    result = await evaluate_scenarios(
+        settings(),
+        subset(tmp_path, "s2-bok-hold-and-banks", "s3-kr-us-rates-and-fx"),
+        tmp_path / "out.json",
+        Metered([BOK], "x"),
+        WORLD,
+        Models(),
+        pause=0,
+    )
+    each = {"calls": 2, "input_tokens": 100, "output_tokens": 10}
+    assert [row["usage"] for row in result["results"]] == [each, each]
+    assert result["usage"] == {"calls": 4, "input_tokens": 200, "output_tokens": 20}
+    assert before == [(item.level, item.propagate, list(item.handlers)) for item in loggers]
+
+
+class RejectedAfterBilling(Scripted):
+    async def answer(
+        self,
+        question: str,
+        evidence: list[Evidence],
+        preferences: Preferences,
+        repair: bool = False,
+    ) -> AnswerDraft:
+        logging.getLogger("economy_flow_rag.anthropic_model").info(
+            "model_call", extra={"input_tokens": 500, "output_tokens": 50}
+        )
+        raise GenerationRejected("Claude refused the request")
+
+
+async def test_usage_of_a_case_interrupted_after_billing_is_not_lost(tmp_path: Path) -> None:
+    result = await evaluate_scenarios(
+        settings(),
+        subset(tmp_path, "s2-bok-hold-and-banks", "s3-kr-us-rates-and-fx"),
+        tmp_path / "out.json",
+        RejectedAfterBilling([BOK], "x"),
+        WORLD,
+        Models(),
+        pause=0,
+    )
+    billed = {"calls": 1, "input_tokens": 500, "output_tokens": 50}
+    zero = {"calls": 0, "input_tokens": 0, "output_tokens": 0}
+    assert [row["usage"] for row in result["results"]] == [billed, zero]
+    assert result["usage"] == billed
+
+
+async def test_without_a_generator_usage_is_zero(tmp_path: Path) -> None:
+    result = await evaluate_scenarios(
+        settings(),
+        subset(tmp_path, "s3-kr-us-rates-and-fx"),
+        tmp_path / "out.json",
+        None,
+        WORLD,
+        Only("유지하기로", "환율이 장중"),
+        pause=0,
+    )
+    zero = {"calls": 0, "input_tokens": 0, "output_tokens": 0}
+    assert result["results"][0]["usage"] == zero and result["usage"] == zero
