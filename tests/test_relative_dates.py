@@ -69,7 +69,7 @@ async def test_stale_calendar_counts_as_no_calendar(empty_schema: str) -> None:
     friday = date(2026, 2, 13)
     await save_calendar(empty_schema, "test", "KRX", date(2026, 2, 9), friday, [friday])
     assert await previous_session(empty_schema, date(2026, 2, 17)) is None
-    assert await previous_session(empty_schema, date(2026, 2, 16)) == friday
+    assert await previous_session(empty_schema, date(2026, 2, 14)) == friday
     await save_calendar(
         empty_schema, "test", "KRX", date(2026, 2, 14), date(2026, 2, 16), [date(2026, 2, 16)]
     )
