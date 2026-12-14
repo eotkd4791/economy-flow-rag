@@ -48,3 +48,13 @@ def generator_model(settings: Settings, generator: object | None) -> str | None:
     if isinstance(generator, ModelGenerator) and isinstance(generator.model, Gemini):
         return settings.gemini_model
     return None
+
+
+def generation_model(settings: Settings, generator: object | None) -> str | None:
+    """The model id of the provider adapter in use, whichever provider it is."""
+    if isinstance(generator, ModelGenerator):
+        if isinstance(generator.model, Gemini):
+            return settings.gemini_model
+        if isinstance(generator.model, AnthropicModel):
+            return settings.anthropic_model
+    return None
