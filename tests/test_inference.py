@@ -1,3 +1,4 @@
+import asyncio
 import json
 import math
 
@@ -95,6 +96,105 @@ async def test_reranking_preserves_original_indices_and_sorts():
             (0, 0.9),
             (1, 0.1),
         ]
+
+
+@pytest.mark.asyncio
+async def test_rerank_scores_are_cached_per_query_and_document():
+    sent = []
+    scores = {"a": 0.2, "b": 0.7, "c": 0.5}
+
+    def handle(request):
+        documents = json.loads(request.content)["documents"]
+        sent.append(documents)
+        return httpx.Response(
+            200,
+            json={
+                "model": RERANKING_ALIAS,
+                "results": [
+                    {"index": index, "relevance_score": scores[text]}
+                    for index, text in enumerate(documents)
+                ],
+            },
+        )
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as client:
+        inference = LocalInference(Settings(), client=client)
+        assert await inference.rerank("질문", ["a", "b"]) == [(1, 0.7), (0, 0.2)]
+        assert await inference.rerank("질문", ["c", "a", "b"]) == [(2, 0.7), (0, 0.5), (1, 0.2)]
+        assert await inference.rerank("질문", ["b", "a"]) == [(0, 0.7), (1, 0.2)]
+        await inference.rerank("다른 질문", ["a"])
+    assert sent == [["a", "b"], ["c"], ["a"]]
+
+
+@pytest.mark.asyncio
+async def test_rerank_cache_evicts_the_least_recently_used_pair(monkeypatch):
+    monkeypatch.setattr("economy_flow_rag.inference.RERANK_CACHE_SIZE", 2)
+    sent = []
+
+    def handle(request):
+        documents = json.loads(request.content)["documents"]
+        sent.extend(documents)
+        return httpx.Response(
+            200,
+            json={
+                "model": RERANKING_ALIAS,
+                "results": [
+                    {"index": index, "relevance_score": 0.5} for index in range(len(documents))
+                ],
+            },
+        )
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as client:
+        inference = LocalInference(Settings(), client=client)
+        for documents in (["a"], ["b"], ["a"], ["c"], ["a"], ["b"]):
+            await inference.rerank("질문", documents)
+    assert sent == ["a", "b", "c", "b"]
+
+
+@pytest.mark.asyncio
+async def test_a_hit_evicted_by_a_concurrent_rerank_still_scores(monkeypatch):
+    monkeypatch.setattr("economy_flow_rag.inference.RERANK_CACHE_SIZE", 1)
+    other_done = asyncio.Event()
+
+    async def handle(request):
+        documents = json.loads(request.content)["documents"]
+        if documents == ["x"]:
+            await other_done.wait()
+        return httpx.Response(
+            200,
+            json={
+                "model": RERANKING_ALIAS,
+                "results": [
+                    {"index": index, "relevance_score": 0.5} for index in range(len(documents))
+                ],
+            },
+        )
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as client:
+        inference = LocalInference(Settings(), client=client)
+        await inference.rerank("질문", ["a"])
+
+        async def other():
+            await inference.rerank("질문", ["y"])
+            other_done.set()
+
+        first, _ = await asyncio.gather(inference.rerank("질문", ["a", "x"]), other())
+    assert first == [(0, 0.5), (1, 0.5)]
+
+
+@pytest.mark.asyncio
+async def test_failed_reranking_is_not_cached():
+    responses = [
+        {"model": RERANKING_ALIAS, "results": [{"index": 0, "relevance_score": 2.0}]},
+        {"model": RERANKING_ALIAS, "results": [{"index": 0, "relevance_score": 0.4}]},
+    ]
+    async with httpx.AsyncClient(
+        transport=httpx.MockTransport(lambda request: httpx.Response(200, json=responses.pop(0)))
+    ) as client:
+        inference = LocalInference(Settings(), client=client)
+        with pytest.raises(InferenceError):
+            await inference.rerank("질문", ["관련"])
+        assert await inference.rerank("질문", ["관련"]) == [(0, 0.4)]
 
 
 @pytest.mark.asyncio
