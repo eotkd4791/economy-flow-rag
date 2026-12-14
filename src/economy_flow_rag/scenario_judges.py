@@ -7,7 +7,7 @@ from typing import Any, Literal, NamedTuple
 from pydantic import BaseModel, ConfigDict, Field
 
 from economy_flow_rag.documents import SourceType
-from economy_flow_rag.market_context import average_warning, model_text
+from economy_flow_rag.market_context import MOVES_HEADING, average_warning, model_text
 
 DISCLAIMER = "인과관계를 뜻하지 않습니다"
 MARKET_BY_PROVIDER = {
@@ -140,7 +140,11 @@ def judge(
         if case.expected_moves
         else None,
         "averages_ok": all(
-            average_warning(average.sample_size) in response["answer"]
+            any(
+                line.startswith(f"- 평균 {average.instrument} {average.horizon}거래일")
+                and average_warning(average.sample_size) in line
+                for line in response["answer"].partition(MOVES_HEADING)[2].splitlines()
+            )
             and any(
                 average_matches(average, actual) for actual in response.get("move_averages", [])
             )
