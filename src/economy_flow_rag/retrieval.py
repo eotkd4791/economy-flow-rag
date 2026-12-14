@@ -193,9 +193,11 @@ def bind_retriever(dsn: str, inference: SearchInference) -> Retriever:
     async def search(query: str, message: MessageInput, as_of: date) -> list[Evidence]:
         published_from, published_to = message.published_from, message.published_to
         if not published_from and not published_to:
-            published_from, published_to = relative_range(
-                message.question, as_of, await previous_session(dsn, as_of)
-            ) or (None, None)
+            session = await previous_session(dsn, as_of) if "어제" in message.question else None
+            published_from, published_to = relative_range(message.question, as_of, session) or (
+                None,
+                None,
+            )
         published_to = min(published_to or as_of, as_of)
         if published_from and published_from > published_to:
             return []
