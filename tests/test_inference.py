@@ -35,10 +35,12 @@ async def test_embeddings_use_asymmetric_prefixes_and_normalize():
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as client:
         inference = LocalInference(Settings(), client=client)
-        document = (await inference.embed_documents(["삼성전자 실적"]))[0]
+        document = (await inference.embed_documents("반도체 보고서", ["삼성전자 실적"]))[0]
         await inference.embed_query("실적 개선 이유")
-    assert requests[0]["input"] == ["title: none | text: 삼성전자 실적"]
+        await inference.embed_documents("가" * 1500, ["본문"])
+    assert requests[0]["input"] == ["title: 반도체 보고서 | text: 삼성전자 실적"]
     assert requests[1]["input"] == ["task: search result | query: 실적 개선 이유"]
+    assert requests[2]["input"] == [f"title: {'가' * 1000} | text: 본문"]
     assert document[:2] == [0.6, 0.8]
     assert math.isclose(sum(v * v for v in document), 1)
 

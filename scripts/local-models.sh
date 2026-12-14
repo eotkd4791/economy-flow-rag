@@ -61,7 +61,7 @@ async def probe():
             raise RuntimeError("Model endpoints are not ready or model aliases do not match")
         query = await inference.embed_query("삼성전자 메모리 실적 개선 이유")
         docs = ["삼성전자 메모리 사업은 DRAM 가격 상승으로 수익성이 개선되었다.", "오늘 점심은 국수다."]
-        vectors = await inference.embed_documents(docs)
+        vectors = await inference.embed_documents("검색 점검", docs)
         ranking = await inference.rerank("삼성전자 메모리 실적 개선 이유", docs)
         if ranking[0][0] != 0:
             raise RuntimeError("Korean finance relevance probe failed")

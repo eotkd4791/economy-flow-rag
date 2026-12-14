@@ -52,6 +52,17 @@ def _chunk_section(text: str) -> list[str]:
     return chunks
 
 
+async def _embed(inference: DocumentEmbedder, title: str, texts: list[str]) -> list[str]:
+    embeddings: list[str] = []
+    for offset in range(0, len(texts), 16):
+        batch = texts[offset : offset + 16]
+        vectors = await inference.embed_documents(title, batch)
+        if len(vectors) != len(batch):
+            raise ValueError("Embedding result count differs from input count")
+        embeddings.extend(vector_literal(vector) for vector in vectors)
+    return embeddings
+
+
 class Published(NamedTuple):
     version_id: str
     created: bool
@@ -74,13 +85,7 @@ async def publish_document(
         for section in document.sections
         for text in chunk_page(section.text)
     ]
-    embeddings: list[str] = []
-    for offset in range(0, len(chunks), 16):
-        batch = [text for _, _, text in chunks[offset : offset + 16]]
-        vectors = await inference.embed_documents(batch)
-        if len(vectors) != len(batch):
-            raise ValueError("Embedding result count differs from input count")
-        embeddings.extend(vector_literal(vector) for vector in vectors)
+    embeddings = await _embed(inference, document.title, [text for _, _, text in chunks])
     search_texts = await asyncio.to_thread(
         lambda: [tokenize(f"{document.title} {text}") for _, _, text in chunks]
     )

@@ -35,6 +35,7 @@ async def test_index_is_published_only_after_every_embedding(empty_schema: str) 
     assert await counts(empty_schema) == (1, 2)
     revised = await publish_document(empty_schema, models, document("금리를 인하했다."))
     assert revised.created and await counts(empty_schema) == (2, 3)
+    assert set(models.titles) == {long_document.title}
 
 
 def test_page_chunks_preserve_table_header_and_never_cross_pages() -> None:

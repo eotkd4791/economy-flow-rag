@@ -17,14 +17,15 @@ class DocumentsOnly:
     def fingerprint(self) -> str:
         return "documents-v1"
 
-    async def embed_documents(self, texts: list[str]) -> list[list[float]]:
+    async def embed_documents(self, title: str, texts: list[str]) -> list[list[float]]:
         return [[float(len(text))] for text in texts]
 
 
 def test_document_embedder_contract_does_not_require_search_methods():
     embedder: DocumentEmbedder = DocumentsOnly()
     assert (
-        document_processing_version(embedder) == "doc-section-800-overlap100-kiwi-v1:documents-v1"
+        document_processing_version(embedder)
+        == "doc-section-800-overlap100-kiwi-v2-title:documents-v1"
     )
 
 
