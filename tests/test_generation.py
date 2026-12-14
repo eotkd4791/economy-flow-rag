@@ -116,6 +116,10 @@ async def test_factory_builds_the_gemini_backed_generator() -> None:
         await generator.aclose()
 
 
+def test_generator_model_is_none_for_a_non_gemini_model() -> None:
+    assert generator_model(Settings(), ModelGenerator(FakeModel({}))) is None
+
+
 def test_provider_is_selected_by_setting_and_unknown_values_are_refused(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

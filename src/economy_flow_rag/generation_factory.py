@@ -40,6 +40,6 @@ def generator_name(generator: object | None) -> str:
 
 def generator_model(settings: Settings, generator: object | None) -> str | None:
     """The configured model name when a provider-backed generator is in use, else None."""
-    if isinstance(generator, ModelGenerator) and settings.generation_provider == "gemini":
+    if isinstance(generator, ModelGenerator) and isinstance(generator.model, Gemini):
         return settings.gemini_model
     return None
