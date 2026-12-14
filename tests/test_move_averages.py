@@ -1,9 +1,11 @@
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
+from itertools import count
 
 from economy_flow_rag.issue_returns import MarketMove, MoveAverage
 from economy_flow_rag.market_context import MOVES_HEADING, average_moves, describe_moves
 
+DAYS = count()
 WARNING = "표본 2건뿐이라 일반화하기 어렵습니다"
 
 
@@ -12,15 +14,17 @@ def move(
     horizon: int = 1,
     instrument: str = "KRX:000660",
     title: str = "FOMC",
+    day: int | None = None,
 ) -> MarketMove:
+    base = date(2026, 1, 1) + timedelta(days=next(DAYS) if day is None else day)
     value = Decimal(excess) if excess is not None else None
     return MarketMove(
         instrument=instrument,
         benchmark="INDEX:KOSPI",
         horizon=horizon,
         provider="fixture",
-        base_date=date(2026, 1, 28),
-        end_date=date(2026, 1, 29),
+        base_date=base,
+        end_date=base + timedelta(days=1),
         return_pct=value,
         benchmark_return_pct=Decimal(0) if value is not None else None,
         excess_pct_point=value,
@@ -82,3 +86,11 @@ def test_the_average_rounds_half_up_on_the_printed_values() -> None:
     assert average_moves([move("-1.00"), move("0.01")])[0].average_excess_pct_point == Decimal(
         "-0.50"
     )
+
+
+def test_issues_sharing_one_window_count_once() -> None:
+    moves = [move("1.00", day=3, title="FOMC"), move("1.00", day=3, title="Powell")]
+    assert average_moves(moves) == []
+    (average,) = average_moves([*moves, move("2.00")])
+    assert average.sample_size == 2 and average.average_excess_pct_point == Decimal("1.50")
+

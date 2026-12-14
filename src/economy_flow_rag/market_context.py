@@ -1,5 +1,6 @@
 """Server-computed price moves for the issues behind an answer; the model never writes them."""
 
+from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
 from economy_flow_rag.domain import Evidence
@@ -69,11 +70,20 @@ def average_warning(sample_size: int) -> str:
 
 def average_moves(moves: list[MarketMove]) -> list[MoveAverage]:
     """Average the printed (two-decimal) excess returns, so a reader can redo the sum."""
-    groups: dict[tuple[str, str, int], list[Decimal]] = {}
+    windows: dict[tuple[str, str, int, date | None, date | None], Decimal] = {}
     for move in moves:
         if move.excess_pct_point is not None:
-            key = (move.instrument, move.benchmark, move.horizon)
-            groups.setdefault(key, []).append(_rounded(move.excess_pct_point))
+            window = (
+                move.instrument,
+                move.benchmark,
+                move.horizon,
+                move.base_date,
+                move.end_date,
+            )
+            windows.setdefault(window, _rounded(move.excess_pct_point))
+    groups: dict[tuple[str, str, int], list[Decimal]] = {}
+    for (instrument, benchmark, horizon, _, _), value in windows.items():
+        groups.setdefault((instrument, benchmark, horizon), []).append(value)
     return [
         MoveAverage(
             instrument=instrument,
