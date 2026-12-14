@@ -19,7 +19,7 @@ from economy_flow_rag.collection_policy import PolicyRejected, PolicySkip
 from economy_flow_rag.database import Database, migrate
 from economy_flow_rag.document_ingestion import publish_document, reindex_documents
 from economy_flow_rag.evaluation import evaluate
-from economy_flow_rag.gemini import Gemini
+from economy_flow_rag.generation_factory import build_generator, generation_key_error
 from economy_flow_rag.inference import InferenceError, LocalInference
 from economy_flow_rag.models import MessageInput
 from economy_flow_rag.policy_transport import PolicyTransport
@@ -111,8 +111,9 @@ def evaluate_command(
 ) -> None:
     """Evaluate local retrieval; --live explicitly also calls the configured Gemini API."""
     settings = Settings()
-    if live and not settings.gemini_api_key.get_secret_value():
-        raise typer.BadParameter("Set GEMINI_API_KEY before using --live")
+    key_error = generation_key_error(settings)
+    if live and key_error:
+        raise typer.BadParameter(key_error)
     result = asyncio.run(evaluate(settings, fixture, output, live, maximum))
     display({key: value for key, value in result.items() if key != "results"})
     typer.echo(f"Detailed results: {output}")
@@ -127,16 +128,17 @@ def evaluate_scenarios_command(
 ) -> None:
     """Run the S1-S5 scenarios in a scratch schema; --live also calls Gemini and judges."""
     settings = Settings()
-    if live and not settings.gemini_api_key.get_secret_value():
-        raise typer.BadParameter("Set GEMINI_API_KEY before using --live")
+    key_error = generation_key_error(settings)
+    if live and key_error:
+        raise typer.BadParameter(key_error)
 
     async def run() -> dict[str, object]:
-        gemini = Gemini(settings) if live else None
+        generator = build_generator(settings) if live else None
         try:
-            return await evaluate_scenarios(settings, fixture, output, gemini, world)
+            return await evaluate_scenarios(settings, fixture, output, generator, world)
         finally:
-            if gemini:
-                await gemini.aclose()
+            if generator:
+                await generator.aclose()
 
     result = asyncio.run(run())
     display({key: value for key, value in result.items() if key != "results"})

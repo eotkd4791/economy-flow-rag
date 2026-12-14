@@ -10,7 +10,7 @@ from pydantic import TypeAdapter
 
 from economy_flow_rag.documents import normalize_url
 from economy_flow_rag.domain import Evidence, HistoryMessage
-from economy_flow_rag.gemini import GenerationError, GenerationQuota, GenerationRejected
+from economy_flow_rag.generation import GenerationError, GenerationQuota, GenerationRejected
 from economy_flow_rag.inference import InferenceError
 from economy_flow_rag.market_context import MOVES_HEADING
 from economy_flow_rag.models import AnswerDraft, CitationDraft, Preferences

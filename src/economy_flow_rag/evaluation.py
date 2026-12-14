@@ -9,7 +9,7 @@ from uuid import uuid4
 import psycopg
 
 from economy_flow_rag.domain import Evidence
-from economy_flow_rag.gemini import Gemini
+from economy_flow_rag.generation_factory import build_generator
 from economy_flow_rag.inference import InferenceError, LocalInference
 from economy_flow_rag.interfaces import RuntimeInference
 from economy_flow_rag.models import Preferences
@@ -57,7 +57,7 @@ async def evaluate(
         cases = cases[:maximum]
     inference = search_inference or LocalInference(settings)
     unavailable: str | None = None
-    generator = Gemini(settings) if live else None
+    generator = build_generator(settings) if live else None
     rows: list[dict[str, Any]] = []
     try:
         for case in cases:

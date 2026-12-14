@@ -9,7 +9,7 @@ from starlette.responses import Response
 
 from economy_flow_rag.api_http import authentication_dependency
 from economy_flow_rag.api_runtime import Runtime, runtime
-from economy_flow_rag.gemini import GenerationTimeout
+from economy_flow_rag.generation import GenerationTimeout
 from economy_flow_rag.inference import InferenceError
 from economy_flow_rag.models import Answer, MessageInput, Preferences
 from economy_flow_rag.settings import Settings
