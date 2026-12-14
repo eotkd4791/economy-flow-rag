@@ -22,6 +22,12 @@ FRIDAY = date(2026, 2, 6)
         ("오늘 공시 알려줘", TUESDAY, None, (TUESDAY, TUESDAY)),
         ("어제 나온 발표", TUESDAY, date(2026, 2, 2), (date(2026, 2, 2), date(2026, 2, 2))),
         ("어제 나온 발표", MONDAY, FRIDAY, (FRIDAY, date(2026, 2, 8))),
+        (
+            "어제 나온 발표",
+            date(2026, 2, 16),
+            date(2026, 2, 13),
+            (date(2026, 2, 13), date(2026, 2, 15)),
+        ),
         ("어제 나온 발표", TUESDAY, None, (date(2026, 2, 2), date(2026, 2, 2))),
         (
             "어제 나온 발표",
@@ -62,27 +68,26 @@ def test_seoul_today_is_the_korean_calendar_date() -> None:
 async def test_previous_session_is_the_latest_before_as_of(empty_schema: str) -> None:
     await migrate(empty_schema)
     assert await previous_session(empty_schema, MONDAY) is None
-    sessions = [date(2026, 2, 2), date(2026, 2, 3), FRIDAY, MONDAY]
-    await save_calendar(empty_schema, "test", "KRX", date(2026, 2, 2), MONDAY, sessions)
+    sessions = [date(2026, 2, 2), date(2026, 2, 3), FRIDAY]
+    await save_calendar(empty_schema, "test", "KRX", date(2026, 2, 2), FRIDAY, sessions)
     assert await previous_session(empty_schema, MONDAY) == FRIDAY
     assert await previous_session(empty_schema, date(2026, 2, 2)) is None
 
 
 async def test_stale_calendar_counts_as_no_calendar(empty_schema: str) -> None:
     await migrate(empty_schema)
+    await save_calendar(empty_schema, "test", "KRX", date(2026, 2, 2), FRIDAY, [FRIDAY])
+    assert await previous_session(empty_schema, MONDAY) == FRIDAY
+    assert await previous_session(empty_schema, date(2026, 2, 13)) == FRIDAY
+    assert await previous_session(empty_schema, date(2026, 2, 14)) is None
     friday = date(2026, 2, 13)
-    await save_calendar(empty_schema, "test", "KRX", date(2026, 2, 9), friday, [friday])
-    assert await previous_session(empty_schema, date(2026, 2, 17)) is None
-    assert await previous_session(empty_schema, date(2026, 2, 14)) == friday
-    await save_calendar(
-        empty_schema, "test", "KRX", date(2026, 2, 14), date(2026, 2, 16), [date(2026, 2, 16)]
-    )
-    assert await previous_session(empty_schema, date(2026, 2, 17)) == date(2026, 2, 16)
+    await save_calendar(empty_schema, "test", "KRX", date(2026, 2, 7), friday, [friday])
+    assert await previous_session(empty_schema, date(2026, 2, 16)) == friday
 
 
 async def seed_dated(dsn: str) -> None:
     await migrate(dsn)
-    await save_calendar(dsn, "test", "KRX", FRIDAY, date(2026, 2, 8), [FRIDAY])
+    await save_calendar(dsn, "test", "KRX", FRIDAY, FRIDAY, [FRIDAY])
     for day in (date(2026, 2, 5), FRIDAY, date(2026, 2, 8), MONDAY):
         await publish_document(
             dsn,

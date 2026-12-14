@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 import psycopg
 
 SEOUL = ZoneInfo("Asia/Seoul")
+STALE_CALENDAR_DAYS = 7
 EXPRESSION = re.compile(
     r"오늘(?!날)|어제|(?:이번|지난)\s*주(?=$|[\s.,?!]|간|에|는|의|도|말|중|와|과|를|로|부터|까지|동안)"
 )
@@ -43,14 +44,15 @@ def relative_range(
 async def previous_session(dsn: str, as_of: date) -> date | None:
     """The latest KRX session date strictly before `as_of`.
 
-    None when the calendar has none or its coverage ends before the day before `as_of`.
+    None when the calendar has none or its coverage ends over STALE_CALENDAR_DAYS before `as_of`.
     """
     async with await psycopg.AsyncConnection.connect(dsn) as connection:
         cursor = await connection.execute(
             "SELECT max(end_date) FROM market_coverage WHERE market = 'KRX'"
         )
         covered = await cursor.fetchone()
-        if not covered or not covered[0] or covered[0] < as_of - timedelta(days=1):
+        stale_before = as_of - timedelta(days=STALE_CALENDAR_DAYS)
+        if not covered or not covered[0] or covered[0] < stale_before:
             return None
         cursor = await connection.execute(
             "SELECT max(session_date) FROM market_sessions WHERE market = 'KRX' "
