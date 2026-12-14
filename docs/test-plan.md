@@ -75,7 +75,7 @@ uv run economy-flow-rag evaluate-scenarios --live --output data/evaluation-resul
 
 runner는 `settings.database_url` 안에 `scenario_<hex>` schema를 만들어 migrate, 문서 색인(로컬 임베딩), 시세·이슈 저장을 하고 사례의 턴을 같은 thread에서 `build_workflow`로 실행한 뒤 schema를 지운다(실패해도). 결과 파일은 사례마다 갱신하며 끝나기 전에는 `complete:false`다. Gemini가 429로 재시도를 마치면 남은 사례를 `not_measured`로 표시하고 멈추고, 키 누락·거절도 우회 없이 멈춘다. 재시도 뒤에도 남는 5xx와 그 밖의 생성 오류는 그 사례를 `error`로 기록하고 계속한다. `error` 사례는 판정한 사례(`cases`)에 세지 않고 시나리오별·전체 `errors`로 따로 보고하며, 하나라도 있으면 `measurement_status`는 `partial`이다. 임베딩 서버가 없으면 `not_measured`다. 결과는 사례마다 `usage`(`calls`, `input_tokens`, `output_tokens`)와 전체 합계 `usage`를 기록한다. 실행 동안 `economy_flow_rag.gemini`·`economy_flow_rag.anthropic_model` 로거의 호출 로그(`gemini_call`, `model_call`)를 handler로 모아 더하며, 토큰 수가 없으면 0으로 세되 호출은 센다. 검색 전용 실행은 0이다. 토큰 수의 의미는 모델마다 다르다: Gemini `output_tokens`는 `candidates_token_count`라서 thinking 토큰(`thoughts_token_count`)을 포함하지 않고, Claude `output_tokens`는 thinking 토큰을 포함한다. 두 모델의 출력 토큰을 직접 비교하지 않는다.
 
-한계: world는 `as_of`로 필터되지 않아 사례 시점보다 늦은 문서(예: 2/11 CPI)도 검색 후보다. 상대 시점 기능이 생기면 `as_of`로 걸러야 한다. S1의 "새 소식과 배경을 섞지 않음"은 새 소식 문서를 모두 인용했는지로만 판정하고 구간 구분 자체는 사람이 본다.
+검색은 사례의 `as_of`보다 늦은 문서(예: 2/11 CPI)를 제외하고, S1의 "어제"는 코드가 발행일 범위로 바꾼다(retrieval-only 기대 URL 7건 중 7건). S1의 "새 소식과 배경을 섞지 않음"은 새 소식 문서를 모두 인용했는지로만 판정하고 구간 구분 자체는 사람이 본다.
 
 ## 구현 전 기준선
 

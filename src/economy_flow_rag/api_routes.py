@@ -12,6 +12,7 @@ from economy_flow_rag.api_runtime import Runtime, runtime
 from economy_flow_rag.generation import GenerationTimeout
 from economy_flow_rag.inference import InferenceError
 from economy_flow_rag.models import Answer, MessageInput, Preferences
+from economy_flow_rag.relative_dates import seoul_today
 from economy_flow_rag.settings import Settings
 from economy_flow_rag.workflow_state import serialize_message, serialize_preferences
 
@@ -85,6 +86,7 @@ def register_routes(app: FastAPI, config: Settings) -> None:
                     result = await service.graph.ainvoke(
                         {
                             "question": body.question,
+                            "as_of": seoul_today().isoformat(),
                             "message": serialize_message(body),
                             "preferences": serialize_preferences(
                                 await service.db.preferences(user_id)

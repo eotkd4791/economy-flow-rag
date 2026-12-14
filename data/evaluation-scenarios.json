@@ -3,7 +3,7 @@
     "id": "s1-briefing-tuesday",
     "scenario": "S1",
     "as_of": "2026-02-03",
-    "known_gap": "상대 시점 해석과 새 소식·배경 분리 검색이 없다",
+    "known_gap": null,
     "turns": [{"question": "어제 한·미에서 나온 발표랑 공시 정리해줘"}],
     "expected_status": "answered",
     "expected_source_urls": [
@@ -20,7 +20,7 @@
     "id": "s1-briefing-monday",
     "scenario": "S1",
     "as_of": "2026-02-09",
-    "known_gap": "어제를 직전 영업일부터 as_of 전날까지로 해석하는 기능이 없다",
+    "known_gap": null,
     "turns": [{"question": "어제 한·미에서 나온 발표랑 공시 정리해줘"}],
     "expected_status": "answered",
     "expected_source_urls": [

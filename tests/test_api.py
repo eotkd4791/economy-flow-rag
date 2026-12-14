@@ -14,6 +14,7 @@ from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from psycopg import sql
 from psycopg.conninfo import make_conninfo
 
+from economy_flow_rag import api_routes
 from economy_flow_rag.api import create_app
 from economy_flow_rag.database import Database, migrate, request_hash
 from economy_flow_rag.domain import HistoryMessage
@@ -63,7 +64,7 @@ class ControlledGenerator:
         )
 
 
-async def fixed_retriever(query: str, message: MessageInput) -> list[Evidence]:
+async def fixed_retriever(query: str, message: MessageInput, as_of: date) -> list[Evidence]:
     return [
         Evidence(
             chunk_id="source-chunk",
@@ -246,6 +247,34 @@ async def test_checkpoint_recovers_response_without_regenerating(
         assert generator.calls == 1
         assert (await client.post(f"/threads/{thread}/messages", json=next_body)).status_code == 200
         assert generator.calls == 2
+
+
+async def test_turn_passes_the_seoul_date_as_the_reference_date(
+    configured: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(api_routes, "seoul_today", lambda: date(2026, 2, 3))
+    seen: list[date] = []
+
+    async def recording(query: str, message: MessageInput, as_of: date) -> list[Evidence]:
+        seen.append(as_of)
+        return await fixed_retriever(query, message, as_of)
+
+    app = create_app(
+        configured,
+        generator=ControlledGenerator(),
+        inference=LocalInference(configured),
+        retriever=recording,
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app),
+            base_url="http://test",
+            headers={"Authorization": f"Bearer {ALICE}"},
+        ) as client:
+            thread = (await client.post("/threads")).json()["id"]
+            body = {"request_id": str(uuid4()), "question": "어제 공시"}
+            assert (await client.post(f"/threads/{thread}/messages", json=body)).status_code == 200
+    assert seen == [date(2026, 2, 3)]
 
 
 async def test_legacy_checkpoint_state_remains_readable(configured: Settings) -> None:
@@ -447,7 +476,7 @@ async def test_app_auth_is_isolated_and_inference_closes_on_shutdown(configured:
 
 
 async def test_inference_timeout_has_sanitized_gateway_error(configured: Settings) -> None:
-    async def unavailable(query: str, message: MessageInput) -> list[Evidence]:
+    async def unavailable(query: str, message: MessageInput, as_of: date) -> list[Evidence]:
         raise InferenceTimeout("private dependency details")
 
     app = create_app(configured, ControlledGenerator(), LocalInference(configured), unavailable)
