@@ -63,7 +63,7 @@ class ExpectedAverage(BaseModel):
 
 
 class ScenarioCase(BaseModel):
-    """`as_of` is recorded for the date-resolution feature; the workflow has no today input yet."""
+    """`as_of` is the reference date passed to the workflow as `TurnInput.as_of`."""
 
     model_config = ConfigDict(extra="forbid")
     id: str

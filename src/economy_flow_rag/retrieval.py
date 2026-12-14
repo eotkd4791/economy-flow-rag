@@ -17,6 +17,7 @@ from economy_flow_rag.interfaces import (
     SearchInference,
 )
 from economy_flow_rag.models import MessageInput
+from economy_flow_rag.relative_dates import previous_session, relative_range
 
 
 class Inference(DocumentEmbedder, SearchInference, Protocol): ...
@@ -183,16 +184,30 @@ async def retrieve(
 
 
 def bind_retriever(dsn: str, inference: SearchInference) -> Retriever:
-    """The workflow's retriever: the message's filters applied to `retrieve`."""
+    """The workflow's retriever: the message's filters applied to `retrieve`.
 
-    async def search(query: str, message: MessageInput) -> list[Evidence]:
+    Nothing published after `as_of` is returned. A message without its own date filters gets
+    the range of a relative expression in its question.
+    """
+
+    async def search(query: str, message: MessageInput, as_of: date) -> list[Evidence]:
+        published_from, published_to = message.published_from, message.published_to
+        if not published_from and not published_to:
+            session = await previous_session(dsn, as_of) if "어제" in message.question else None
+            published_from, published_to = relative_range(message.question, as_of, session) or (
+                None,
+                None,
+            )
+        published_to = min(published_to or as_of, as_of)
+        if published_from and published_from > published_to:
+            return []
         return await retrieve(
             dsn,
             inference,
             query,
             message.company_code,
-            message.published_from,
-            message.published_to,
+            published_from,
+            published_to,
             list(message.source_types) if message.source_types else None,
             message.instrument,
         )

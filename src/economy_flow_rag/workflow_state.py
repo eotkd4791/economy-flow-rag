@@ -78,6 +78,7 @@ class EmptyPayload(TypedDict):
 
 class TurnInput(TypedDict):
     question: str
+    as_of: str
     message: MessagePayload
     preferences: PreferencesPayload
     history: NotRequired[list[HistoryMessage]]

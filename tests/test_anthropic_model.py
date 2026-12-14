@@ -27,6 +27,7 @@ from economy_flow_rag.generation import (
 )
 from economy_flow_rag.generation_factory import build_generator, generation_key_error
 from economy_flow_rag.models import ResolvedQuestion
+from economy_flow_rag.scenario_evaluation import metered
 from economy_flow_rag.settings import Settings
 
 ANSWER = ResolvedQuestion(query="삼성전자 영업이익")
@@ -107,6 +108,15 @@ async def test_default_effort_is_low(monkeypatch: pytest.MonkeyPatch) -> None:
     model, messages = adapter([reply()], monkeypatch)
     await model.structured("s", "c", ResolvedQuestion, 10)
     assert messages.requests[0]["output_config"]["effort"] == "low"
+
+
+async def test_the_meter_counts_the_real_adapters_call_log(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    model, _ = adapter([reply()], monkeypatch)
+    with metered() as meter:
+        await model.structured("s", "c", ResolvedQuestion, 10)
+        assert meter.take() == {"calls": 1, "input_tokens": 3, "output_tokens": 5}
 
 
 async def test_a_retryable_failure_is_retried_then_succeeds(

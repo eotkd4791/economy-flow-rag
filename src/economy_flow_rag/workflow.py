@@ -1,5 +1,6 @@
 import logging
 import time
+from datetime import date
 
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from langgraph.graph import END, START, StateGraph
@@ -44,7 +45,11 @@ def build_workflow(
 
     async def retrieve(state: State) -> StateUpdate:
         started = time.monotonic()
-        documents = await retriever(state["query"], MessageInput.model_validate(state["message"]))
+        documents = await retriever(
+            state["query"],
+            MessageInput.model_validate(state["message"]),
+            date.fromisoformat(state["as_of"]),
+        )
         bounded: list[Evidence] = []
         remaining = 8000
         for document in documents[:5]:
