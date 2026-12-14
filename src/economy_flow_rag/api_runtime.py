@@ -10,7 +10,7 @@ from langgraph.graph.state import CompiledStateGraph
 
 from economy_flow_rag.api_http import JsonFormatter, logger
 from economy_flow_rag.database import Database
-from economy_flow_rag.gemini import Gemini
+from economy_flow_rag.generation_factory import build_generator
 from economy_flow_rag.inference import LocalInference
 from economy_flow_rag.interfaces import Generator, MarketContext, Retriever, RuntimeInference
 from economy_flow_rag.market_context import stored_market_context
@@ -47,9 +47,9 @@ def create_lifespan(
         logger.setLevel(logging.INFO)
 
         local = inference or LocalInference(config)
-        gemini = None if generator else Gemini(config)
+        owned_generator = None if generator else build_generator(config)
 
-        selected_generator = generator or gemini
+        selected_generator = generator or owned_generator
         if selected_generator is None:
             raise RuntimeError("Generation backend is missing")
 
@@ -69,8 +69,8 @@ def create_lifespan(
                 yield
         finally:
             await local.aclose()
-            if gemini:
-                await gemini.aclose()
+            if owned_generator:
+                await owned_generator.aclose()
             logger.removeHandler(handler)
 
     return lifespan

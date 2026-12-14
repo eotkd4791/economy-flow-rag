@@ -17,7 +17,7 @@ from psycopg.conninfo import make_conninfo
 from economy_flow_rag.api import create_app
 from economy_flow_rag.database import Database, migrate, request_hash
 from economy_flow_rag.domain import HistoryMessage
-from economy_flow_rag.gemini import GenerationError
+from economy_flow_rag.generation import GenerationError
 from economy_flow_rag.inference import InferenceTimeout, LocalInference
 from economy_flow_rag.interfaces import RuntimeInference
 from economy_flow_rag.models import AnswerDraft, CitationDraft, MessageInput, Preferences

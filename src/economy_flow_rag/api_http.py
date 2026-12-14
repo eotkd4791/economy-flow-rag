@@ -15,7 +15,7 @@ from starlette.exceptions import HTTPException
 from starlette.responses import Response
 
 from economy_flow_rag.database import ConflictError, NotFoundError
-from economy_flow_rag.gemini import GenerationError, GenerationTimeout
+from economy_flow_rag.generation import GenerationError, GenerationTimeout
 from economy_flow_rag.inference import InferenceError, InferenceTimeout
 from economy_flow_rag.settings import Settings
 

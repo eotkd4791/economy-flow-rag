@@ -32,7 +32,12 @@ from economy_flow_rag.documents import (
     sha256_hex,
 )
 from economy_flow_rag.domain import Evidence, HistoryMessage
-from economy_flow_rag.gemini import Gemini, GenerationError, GenerationQuota, GenerationRejected
+from economy_flow_rag.generation import (
+    GenerationError,
+    GenerationQuota,
+    GenerationRejected,
+)
+from economy_flow_rag.generation_factory import generator_model, generator_name
 from economy_flow_rag.inference import InferenceError, LocalInference
 from economy_flow_rag.interfaces import DocumentEmbedder, Generator, RuntimeInference
 from economy_flow_rag.issues import link_issue
@@ -106,7 +111,7 @@ class ScenarioInference(DocumentEmbedder, RuntimeInference, Protocol):
 
 
 class RetrievalOnly:
-    """Stands in for Gemini when no generator is given: the turn ends after retrieval."""
+    """Stands in for a generator when none is given: the turn ends after retrieval."""
 
     async def resolve(self, question: str, history: list[HistoryMessage]) -> str:
         return question
@@ -375,8 +380,8 @@ async def evaluate_scenarios(
             "schema": schema,
             "schema_dropped": True,
             "embedding_model": inference.fingerprint,
-            "generator": type(generator).__name__ if generator else "none (retrieval only)",
-            "gemini_model": settings.gemini_model if isinstance(generator, Gemini) else None,
+            "generator": generator_name(generator),
+            "gemini_model": generator_model(settings, generator),
             "summary": summarize(rows) if judged else None,
         }
     )
