@@ -1,3 +1,4 @@
+from datetime import date
 from decimal import Decimal
 
 from economy_flow_rag.issue_returns import MarketMove, MoveAverage
@@ -18,14 +19,14 @@ def move(
         benchmark="INDEX:KOSPI",
         horizon=horizon,
         provider="fixture",
-        base_date="2026-01-28",
-        end_date="2026-01-29",
+        base_date=date(2026, 1, 28),
+        end_date=date(2026, 1, 29),
         return_pct=value,
         benchmark_return_pct=Decimal(0) if value is not None else None,
         excess_pct_point=value,
         unavailable_reason=None if value is not None else "missing_price",
         issue_title=title,
-        issue_date="2026-01-29",
+        issue_date=date(2026, 1, 29),
     )
 
 
