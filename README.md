@@ -112,7 +112,7 @@ curl --fail-with-body -sS -X PUT http://127.0.0.1:8000/preferences \
 | `POST /threads` | 인증 사용자 소유 대화 생성 |
 | `GET /threads/{id}` | 최근 대화(`history`)와 완료된 턴 전체(`turns`: 질문·응답) 조회 |
 | `DELETE /threads/{id}` | 대화·요청 결과·checkpoint 삭제 |
-| `POST /threads/{id}/messages` | `request_id`, `question`, 선택적 `company_code`, `published_from`, `published_to`, `source_types`, `instrument`(`KRX:005930`, `US:AAPL`), `issue_id`. 이슈가 연결되면 `market_moves`가 추가된다 |
+| `POST /threads/{id}/messages` | `request_id`, `question`, 선택적 `company_code`, `published_from`, `published_to`, `source_types`, `instrument`(`KRX:005930`, `US:AAPL`), `issue_id`. 이슈가 연결되면 `market_moves`가 추가된다. 같은 종목·horizon에서 이슈 2건 이상의 초과수익률이 계산되면 서버가 계산한 평균을 `move_averages`(`instrument`, `benchmark`, `horizon`, `sample_size`, `average_excess_pct_point`)와 답변 문단에 더하며, 평균에는 항상 "표본 N건뿐이라 일반화하기 어렵습니다" 경고가 붙는다 |
 | `GET/PUT/DELETE /preferences` | 설명 길이·난이도 조회·변경·초기화 |
 | `GET /health/live`, `/health/ready` | 프로세스 및 DB·로컬 모델 준비 상태 |
 
@@ -191,7 +191,7 @@ uv run economy-flow-rag evaluate-scenarios --live --output data/evaluation-resul
 
 한 번 실행한 값이라 Gemini 응답 변동을 반영하지 않는다. 다음 개선 대상은 S3의 검색 누락과, 주가를 함께 묻는 질문에서 모델이 근거 부족으로 빠지는 문제다.
 
-S1·S4는 기능이 없어 실패가 예상된다. 사례와 판정은 [명세](docs/spec.md)의 "사용자 시나리오와 평가"와 [테스트 계획](docs/test-plan.md)에 있다.
+S1은 기능이 없어 실패가 예상된다. S4는 이후 평균 집계를 구현했으며 위 표는 구현 전 측정이다. 사례와 판정은 [명세](docs/spec.md)의 "사용자 시나리오와 평가"와 [테스트 계획](docs/test-plan.md)에 있다.
 
 기본 `evaluate`는 로컬 검색만 평가하고, `--live`만 Gemini 생성까지 호출한다. 전체 live 평가는 `--maximum`을 생략한다. 평가셋은 [data/evaluation-economy.json](data/evaluation-economy.json)(17건)이다. 지표는 관련 원문 기준 Recall@5·MRR이며, 발췌와 숫자·단위·전망 여부는 원본과 함께 사람이 판독한다. 부분 실행 결과는 `complete:false`이며 서비스 오류를 근거 부족 답변으로 바꾸지 않는다.
 
