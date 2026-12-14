@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     database_url: str = (
         "postgresql://economy_flow_rag:local-rag-password@127.0.0.1:55432/economy_flow_rag"
     )
+    generation_provider: Literal["gemini"] = "gemini"
     gemini_api_key: SecretStr = SecretStr("")
     gemini_model: str = "gemini-3.5-flash-lite"
     auth_tokens: dict[str, str] = Field(default_factory=dict, repr=False)

@@ -1,18 +1,26 @@
 from economy_flow_rag.gemini import Gemini
-from economy_flow_rag.generation import ModelGenerator
+from economy_flow_rag.generation import ModelGenerator, StructuredModel
 from economy_flow_rag.settings import Settings
 
 
 def generation_key_error(settings: Settings) -> str | None:
     """Names the missing credential of the selected provider, or None when it is set."""
-    if not settings.gemini_api_key.get_secret_value():
-        return "Set GEMINI_API_KEY before using --live"
+    match settings.generation_provider:
+        case "gemini":
+            if not settings.gemini_api_key.get_secret_value():
+                return "Set GEMINI_API_KEY before using --live"
     return None
+
+
+def build_model(settings: Settings) -> StructuredModel:
+    match settings.generation_provider:
+        case "gemini":
+            return Gemini(settings)
 
 
 def build_generator(settings: Settings) -> ModelGenerator:
     """The only place that picks a concrete generation provider."""
-    return ModelGenerator(Gemini(settings))
+    return ModelGenerator(build_model(settings))
 
 
 def generator_name(generator: object | None) -> str:
@@ -24,8 +32,8 @@ def generator_name(generator: object | None) -> str:
     return type(generator).__name__
 
 
-def generator_model(settings: Settings, generator: object) -> str | None:
-    """The configured model name when the generator is provider-backed, else None."""
-    if isinstance(generator, ModelGenerator) and isinstance(generator.model, Gemini):
+def generator_model(settings: Settings, generator: object | None) -> str | None:
+    """The configured model name when a provider-backed generator is in use, else None."""
+    if isinstance(generator, ModelGenerator) and settings.generation_provider == "gemini":
         return settings.gemini_model
     return None

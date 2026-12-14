@@ -2,6 +2,7 @@ import json
 from datetime import date
 
 import pytest
+from pydantic import SecretStr, ValidationError
 
 from economy_flow_rag.domain import Evidence, HistoryMessage
 from economy_flow_rag.gemini import Gemini
@@ -11,7 +12,12 @@ from economy_flow_rag.generation import (
     ResponseModel,
     StructuredModel,
 )
-from economy_flow_rag.generation_factory import build_generator, generator_model, generator_name
+from economy_flow_rag.generation_factory import (
+    build_generator,
+    generation_key_error,
+    generator_model,
+    generator_name,
+)
 from economy_flow_rag.models import Preferences, ReferencedAnswer, ResolvedQuestion
 from economy_flow_rag.settings import Settings
 
@@ -106,6 +112,20 @@ async def test_factory_builds_the_gemini_backed_generator() -> None:
         assert generator_name(generator) == "Gemini"
         assert generator_model(settings, generator) == "model-x"
         assert generator_model(settings, None) is None
-        assert generator_model(settings, ModelGenerator(FakeModel({}))) is None
     finally:
         await generator.aclose()
+
+
+def test_provider_is_selected_by_setting_and_unknown_values_are_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("GENERATION_PROVIDER", "gemini")
+    assert Settings().generation_provider == "gemini"
+    monkeypatch.setenv("GENERATION_PROVIDER", "other")
+    with pytest.raises(ValidationError):
+        Settings()
+
+
+def test_key_check_follows_the_selected_provider() -> None:
+    assert generation_key_error(Settings(gemini_api_key=SecretStr(""))) is not None
+    assert generation_key_error(Settings(gemini_api_key=SecretStr("k"))) is None

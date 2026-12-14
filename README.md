@@ -60,7 +60,7 @@ uv sync --frozen --python 3.12
 uv run economy-flow-rag configure
 ```
 
-`configure`는 `.env`에 Alice/Bob의 API 접근 토큰과 로컬 모델 서버 인증키를 만든다. 이미 설정된 Gemini 키와 토큰은 덮어쓰지 않고 파일 권한을 600으로 설정한다. `.env`에 `GEMINI_API_KEY`를 직접 넣는다. 키를 채팅·로그·Git에 넣지 않는다. 바꿀 수 있는 설정은 [.env.example](.env.example)에 있다. 모델 기본값은 `gemini-3.5-flash-lite`이며, 사용 가능 여부는 발급한 프로젝트에 따라 다르다.
+`configure`는 `.env`에 Alice/Bob의 API 접근 토큰과 로컬 모델 서버 인증키를 만든다. 이미 설정된 Gemini 키와 토큰은 덮어쓰지 않고 파일 권한을 600으로 설정한다. `.env`에 `GEMINI_API_KEY`를 직접 넣는다. 키를 채팅·로그·Git에 넣지 않는다. 바꿀 수 있는 설정은 [.env.example](.env.example)에 있다. 모델 기본값은 `gemini-3.5-flash-lite`이며, 사용 가능 여부는 발급한 프로젝트에 따라 다르다. 생성 공급자는 `GENERATION_PROVIDER`로 고르며 지금 가능한 값은 `gemini`(기본값) 하나다. 새 공급자는 어댑터 파일 하나와 `generation_factory.py`의 분기 하나로 추가한다.
 
 ## 2. 로컬에서 실행
 
