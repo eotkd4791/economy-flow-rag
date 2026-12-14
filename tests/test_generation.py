@@ -125,6 +125,8 @@ def test_provider_is_selected_by_setting_and_unknown_values_are_refused(
 ) -> None:
     monkeypatch.setenv("GENERATION_PROVIDER", "gemini")
     assert Settings().generation_provider == "gemini"
+    monkeypatch.setenv("GENERATION_PROVIDER", "anthropic")
+    assert Settings().generation_provider == "anthropic"
     monkeypatch.setenv("GENERATION_PROVIDER", "other")
     with pytest.raises(ValidationError):
         Settings()

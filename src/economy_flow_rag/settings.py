@@ -11,9 +11,11 @@ class Settings(BaseSettings):
     database_url: str = (
         "postgresql://economy_flow_rag:local-rag-password@127.0.0.1:55432/economy_flow_rag"
     )
-    generation_provider: Literal["gemini"] = "gemini"
+    generation_provider: Literal["gemini", "anthropic"] = "gemini"
     gemini_api_key: SecretStr = SecretStr("")
     gemini_model: str = "gemini-3.5-flash-lite"
+    anthropic_model: str = "claude-haiku-5-5"
+    anthropic_effort: Literal["low", "medium", "high", "xhigh", "max"] = "low"
     auth_tokens: dict[str, str] = Field(default_factory=dict, repr=False)
     embedding_url: str = "http://127.0.0.1:8091"
     reranking_url: str = "http://127.0.0.1:8092"
