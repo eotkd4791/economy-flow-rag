@@ -240,6 +240,7 @@ async def run_case(graph: Graph, case: ScenarioCase) -> list[dict[str, Any]]:
         result = await graph.ainvoke(
             {
                 "question": message.question,
+                "as_of": case.as_of.isoformat(),
                 "message": serialize_message(message),
                 "preferences": serialize_preferences(Preferences()),
             },

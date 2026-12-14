@@ -1,4 +1,5 @@
 from collections.abc import Awaitable, Callable
+from datetime import date
 from typing import Protocol
 
 from economy_flow_rag.domain import Evidence, HistoryMessage
@@ -23,7 +24,7 @@ class AnswerGenerator(Protocol):
 class Generator(QuestionResolver, AnswerGenerator, Protocol): ...
 
 
-Retriever = Callable[[str, MessageInput], Awaitable[list[Evidence]]]
+Retriever = Callable[[str, MessageInput, date], Awaitable[list[Evidence]]]
 
 
 MarketContext = Callable[[MessageInput, list[Evidence]], Awaitable[list[MarketMove]]]
