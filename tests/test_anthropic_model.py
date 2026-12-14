@@ -251,11 +251,11 @@ def no_credentials(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
         monkeypatch.delenv(name)
     monkeypatch.setenv("ANTHROPIC_BASE_URL", "http://127.0.0.1:9")
     monkeypatch.setenv("HOME", str(tmp_path))
-    monkeypatch.setenv("ANTHROPIC_CONFIG_DIR", str(tmp_path / "missing"))
 
 
 async def test_missing_credentials_are_rejected_at_call_time(no_credentials: None) -> None:
     model = AnthropicModel(Settings(max_retries=0))
+    assert model.client is not None
     try:
         with pytest.raises(GenerationRejected):
             await model.structured("s", "c", ResolvedQuestion, 10)
