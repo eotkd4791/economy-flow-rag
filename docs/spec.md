@@ -14,7 +14,7 @@ x.com, threads.net, threads.com, tossinvest.com, blog.naver.com, seekingalpha.co
 
 ## 보존할 계약
 
-- 로컬 EmbeddingGemma 768차원·L2 정규화와 Qwen3 reranker, QMD 모델 파일 읽기 전용 재사용을 유지한다. PostgreSQL 키워드·정확 벡터 검색 → RRF 후보 20개 → rerank 최대 5개를 유지한다. 모델 fingerprint가 다른 index는 검색하지 않는다. (질문, 후보) 쌍의 rerank 점수는 프로세스 메모리 LRU(4096개)에 캐시하며 캐시 유무로 결과가 달라지지 않는다. 검색 질문은 NFKC 정규화와 공백 정리를 거친 뒤 임베딩·키워드 검색·rerank에 쓰이고, rerank마다 hits·misses를 로그로 남긴다(ADR 0009).
+- 로컬 EmbeddingGemma 768차원·L2 정규화와 Qwen3 reranker, QMD 모델 파일 읽기 전용 재사용을 유지한다. PostgreSQL 키워드·정확 벡터 검색 → RRF 후보 20개 → rerank 최대 5개를 유지한다. 모델 fingerprint가 다른 index는 검색하지 않는다. (질문, 후보) 쌍의 rerank 점수는 프로세스 메모리 LRU(4096개)에 캐시하며 캐시 유무로 결과가 달라지지 않는다. 검색 질문은 전각 ASCII를 반각으로 바꾸고 공백을 정리한 뒤 임베딩·키워드 검색·rerank에 쓰이고, rerank마다 hits·misses를 로그로 남긴다(ADR 0009).
 - 중앙은행 PDF의 페이지 보존, 완료된 index만 노출, embedding 실패 시 이전 ready 버전 보존을 유지한다. 신규 문서는 URL+content_sha256로 식별하고 처리 버전은 문서 버전과 분리한다.
 - 기존 citation의 report_id, publisher, published_at, page, source_url, quote를 유지한다. 없는 chunk와 원문에 없는 발췌를 거부하고 정규화 후 4자 미만 발췌도 거부한다. 검증 실패는 한 번 repair 후 insufficient_evidence다. 출처 구조 검증은 의미적 정답 보증이 아니다.
 - Bearer 또는 HttpOnly 세션 쿠키 인증(쿠키 인증 변경 요청은 같은 출처만, 403 `FORBIDDEN`), 웹 대화 화면(`GET /`, [웹 화면 명세](web-ui.md) W1~W8), 완료 턴 복원(`turns`), 사용자별 소유권(타 사용자 404), 선호 CRUD, 대화 복원, request_id 멱등성, thread lock, pending/failed 복구, 401/403/404/409/422/503/504 오류, X-Request-ID, 로그 비밀정보 제거를 유지한다.

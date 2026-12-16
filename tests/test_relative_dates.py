@@ -162,5 +162,5 @@ async def test_search_normalizes_the_query_before_every_stage(empty_schema: str)
 
     message = MessageInput(request_id=uuid4(), question="금리")
     search = bind_retriever(empty_schema, Recording())
-    assert await search("  ＦＯＭＣ 기준금리\u3000  동결\n", message, MONDAY)
-    assert seen == ["FOMC 기준금리 동결", "FOMC 기준금리 동결"]
+    assert await search("  ＦＯＭＣ（㈜） 기준금리\u3000  동결\n", message, MONDAY)
+    assert seen == ["FOMC(㈜) 기준금리 동결", "FOMC(㈜) 기준금리 동결"]
