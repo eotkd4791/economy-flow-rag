@@ -1,5 +1,6 @@
 import asyncio
 import math
+import unicodedata
 from collections import defaultdict
 from datetime import date
 from functools import lru_cache
@@ -186,11 +187,13 @@ async def retrieve(
 def bind_retriever(dsn: str, inference: SearchInference) -> Retriever:
     """The workflow's retriever: the message's filters applied to `retrieve`.
 
-    Nothing published after `as_of` is returned. A message without its own date filters gets
-    the range of a relative expression in its question.
+    The query is NFKC-normalized with whitespace collapsed, so spacing variants share
+    rerank cache entries. Nothing published after `as_of` is returned. A message without
+    its own date filters gets the range of a relative expression in its question.
     """
 
     async def search(query: str, message: MessageInput, as_of: date) -> list[Evidence]:
+        query = " ".join(unicodedata.normalize("NFKC", query).split())
         published_from, published_to = message.published_from, message.published_to
         if not published_from and not published_to:
             session = await previous_session(dsn, as_of) if "어제" in message.question else None
