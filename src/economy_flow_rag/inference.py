@@ -1,5 +1,8 @@
 import asyncio
+import hashlib
+import json
 import math
+from collections import OrderedDict
 from typing import TYPE_CHECKING
 
 import httpx
@@ -10,6 +13,7 @@ if TYPE_CHECKING:
 
 EMBEDDING_ALIAS = "embeddinggemma-f470220f84b62351-search-v1-768"
 RERANKING_ALIAS = "qwen3-reranker-22c9979ce4fbcdc5-v1"
+RERANK_CACHE_SIZE = 4096
 
 
 class InferenceError(Exception):
@@ -29,6 +33,7 @@ class LocalInference:
         self._owns_client = client is None
         key = settings.local_model_api_key.get_secret_value()
         self.headers = {"Authorization": f"Bearer {key}"} if key else {}
+        self._rerank_scores: OrderedDict[bytes, float] = OrderedDict()
 
     async def _request(
         self, method: str, url: str, payload: dict[str, object] | None = None
@@ -113,6 +118,28 @@ class LocalInference:
             raise InferenceError("Reranking accepts at most 20 documents")
         for document in documents:
             self._text(document, 4000)
+        keys = [
+            hashlib.sha256(json.dumps([query, document]).encode()).digest()
+            for document in documents
+        ]
+        scores: dict[int, float] = {}
+        missing: list[int] = []
+        for index, key in enumerate(keys):
+            if key in self._rerank_scores:
+                self._rerank_scores.move_to_end(key)
+                scores[index] = self._rerank_scores[key]
+            else:
+                missing.append(index)
+        if missing:
+            fresh = await self._rerank_uncached(query, [documents[index] for index in missing])
+            for position, score in fresh.items():
+                scores[missing[position]] = score
+                self._rerank_scores[keys[missing[position]]] = score
+        while len(self._rerank_scores) > RERANK_CACHE_SIZE:
+            self._rerank_scores.popitem(last=False)
+        return sorted(scores.items(), key=lambda item: (-item[1], item[0]))
+
+    async def _rerank_uncached(self, query: str, documents: list[str]) -> dict[int, float]:
         result = await self._request(
             "POST",
             f"{self.settings.reranking_url.rstrip('/')}/reranking",
@@ -140,7 +167,7 @@ class LocalInference:
             if not math.isfinite(score) or not 0 <= score <= 1:
                 raise InferenceError("Invalid reranking score")
             scores[index] = float(score)
-        return sorted(scores.items(), key=lambda item: (-item[1], item[0]))
+        return scores
 
     async def health(self) -> bool:
         try:
