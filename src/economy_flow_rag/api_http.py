@@ -38,6 +38,8 @@ class JsonFormatter(logging.Formatter):
             "output_tokens",
             "evidence_count",
             "status_code",
+            "hits",
+            "misses",
         ):
             value = getattr(record, key, None)
             if value is not None:

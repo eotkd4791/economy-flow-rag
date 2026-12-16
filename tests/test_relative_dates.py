@@ -145,3 +145,22 @@ async def test_user_filters_win_and_stay_capped_at_as_of(empty_schema: str) -> N
     assert await found(empty_schema, "어제 금리", MONDAY, day, day) == {"2026-02-05"}
     assert await found(empty_schema, "금리", FRIDAY, published_from=FRIDAY) == {"2026-02-06"}
     assert await found(empty_schema, "금리", FRIDAY, published_from=MONDAY) == set()
+
+
+async def test_search_normalizes_the_query_before_every_stage(empty_schema: str) -> None:
+    await seed_dated(empty_schema)
+    seen: list[str] = []
+
+    class Recording(FakeModels):
+        async def embed_query(self, text: str) -> list[float]:
+            seen.append(text)
+            return await super().embed_query(text)
+
+        async def rerank(self, query: str, documents: list[str]) -> list[tuple[int, float]]:
+            seen.append(query)
+            return await super().rerank(query, documents)
+
+    message = MessageInput(request_id=uuid4(), question="금리")
+    search = bind_retriever(empty_schema, Recording())
+    assert await search("  ＦＯＭＣ（㈜） 기준금리\u3000  동결\n", message, MONDAY)
+    assert seen == ["FOMC(㈜) 기준금리 동결", "FOMC(㈜) 기준금리 동결"]

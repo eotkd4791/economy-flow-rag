@@ -1,6 +1,7 @@
 import asyncio
 import hashlib
 import json
+import logging
 import math
 from collections import OrderedDict
 from typing import TYPE_CHECKING
@@ -14,6 +15,8 @@ if TYPE_CHECKING:
 EMBEDDING_ALIAS = "embeddinggemma-f470220f84b62351-search-v1-768"
 RERANKING_ALIAS = "qwen3-reranker-22c9979ce4fbcdc5-v1"
 RERANK_CACHE_SIZE = 4096
+
+logger = logging.getLogger(__name__)
 
 
 class InferenceError(Exception):
@@ -130,6 +133,9 @@ class LocalInference:
                 scores[index] = self._rerank_scores[key]
             else:
                 missing.append(index)
+        logger.info(
+            "rerank_cache", extra={"hits": len(documents) - len(missing), "misses": len(missing)}
+        )
         if missing:
             fresh = await self._rerank_uncached(query, [documents[index] for index in missing])
             for position, score in fresh.items():

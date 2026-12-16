@@ -6,6 +6,7 @@ import httpx
 import pytest
 from pydantic import SecretStr
 
+from economy_flow_rag.api_http import JsonFormatter
 from economy_flow_rag.inference import (
     EMBEDDING_ALIAS,
     RERANKING_ALIAS,
@@ -99,7 +100,8 @@ async def test_reranking_preserves_original_indices_and_sorts():
 
 
 @pytest.mark.asyncio
-async def test_rerank_scores_are_cached_per_query_and_document():
+async def test_rerank_scores_are_cached_per_query_and_document(caplog):
+    caplog.set_level("INFO")
     sent = []
     scores = {"a": 0.2, "b": 0.7, "c": 0.5}
 
@@ -124,6 +126,12 @@ async def test_rerank_scores_are_cached_per_query_and_document():
         assert await inference.rerank("질문", ["b", "a"]) == [(0, 0.7), (1, 0.2)]
         await inference.rerank("다른 질문", ["a"])
     assert sent == [["a", "b"], ["c"], ["a"]]
+    logged = [
+        json.loads(JsonFormatter().format(record))
+        for record in caplog.records
+        if record.msg == "rerank_cache"
+    ]
+    assert [(row["hits"], row["misses"]) for row in logged] == [(0, 2), (2, 1), (2, 0), (0, 1)]
 
 
 @pytest.mark.asyncio
