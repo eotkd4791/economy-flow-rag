@@ -204,6 +204,9 @@ class Scripted:
         self.urls, self.text, self.error, self.calls = urls, answer, error, 0
         self.histories: list[list[HistoryMessage]] = []
 
+    async def select_events(self, question: str, events: dict[str, str]) -> list[str]:
+        return []
+
     async def resolve(self, question: str, history: list[HistoryMessage]) -> str:
         self.histories.append(history)
         return question

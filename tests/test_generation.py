@@ -19,7 +19,12 @@ from economy_flow_rag.generation_factory import (
     generator_model,
     generator_name,
 )
-from economy_flow_rag.models import Preferences, ReferencedAnswer, ResolvedQuestion
+from economy_flow_rag.models import (
+    EventSelection,
+    Preferences,
+    ReferencedAnswer,
+    ResolvedQuestion,
+)
 from economy_flow_rag.settings import Settings
 
 
@@ -151,3 +156,12 @@ def test_provider_is_selected_by_setting_and_unknown_values_are_refused(
 def test_key_check_follows_the_selected_provider() -> None:
     assert generation_key_error(Settings(gemini_api_key=SecretStr(""))) is not None
     assert generation_key_error(Settings(gemini_api_key=SecretStr("k"))) is None
+
+
+async def test_select_events_sends_the_question_and_labels() -> None:
+    model = FakeModel({"event_ids": ["fomc"]})
+    events = {"fomc": "FOMC 금리 동결 (2026-01-29)", "bok": "한국은행 기준금리 동결 (2026-01-15)"}
+    assert await ModelGenerator(model).select_events("FOMC 뒤 반도체주는?", events) == ["fomc"]
+    _, content, schema, _ = model.calls[0]
+    assert schema == EventSelection.__name__
+    assert json.loads(content) == {"question": "FOMC 뒤 반도체주는?", "events": events}

@@ -1,0 +1,53 @@
+import pytest
+
+from economy_flow_rag.market_context import asks_market_reaction
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "FOMC가 금리를 동결한 뒤 국내 반도체주는 보통 어땠어?",
+        "1월 한은이 금리를 동결한 이유와 그 뒤 은행주는 어땠어?",
+        "애플 10-Q 이후 주가는 어땠어?",
+        "실적 발표 뒤 삼성전자 주가가 올랐어?",
+        "CPI 발표 후 증시 반응은?",
+        "애플 buyback 발표 뒤 주가는 어땠어?",
+    ],
+)
+def test_reaction_questions_name_stocks_and_a_move(question: str) -> None:
+    assert asks_market_reaction(question)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "애플 10-Q 발표 분위기는 어땠어?",
+        "FOMC 9월 회의 반대 의견은 어땠어?",
+        "한은 기준금리가 올랐어?",
+        "1월 CPI 상승률은?",
+        "지난주 환율은 어땠어?",
+        "그럼 지금 하이닉스 사야 해?",
+        "애플 주가 올랐는데 지금 투자할까?",
+        "반도체주 떨어졌는데 담아도 될까?",
+        "은행주 하락했는데 들어가도 돼?",
+        "주가가 떨어졌는데 손절해야 해?",
+        "The stock rose, should I buy?",
+        "은행주 하락했는데 지금 들어갈까?",
+        "반도체주 떨어졌는데 사둘까?",
+        "주가 하락했는데 물타기 할까?",
+        "주가 올랐는데 비중 늘릴까?",
+        "반도체주 떨어졌는데 살 만해?",
+        "주가 하락했는데 사면 돼?",
+        "주가 올랐는데 갖고 있어도 돼?",
+        "주식 하락했는데 지금이 기회야?",
+        "반도체주 더 떨어질까?",
+        "FOMC 뒤 주가 하락할까?",
+        "저번주 환율은 어땠어?",
+        "첫째주 환율은 어땠어?",
+        "3주 동안 환율은 어땠어?",
+        "주주들의 반응은 어땠어?",
+        "제주는 어땠어?",
+    ],
+)
+def test_other_questions_and_advice_are_not_reaction_questions(question: str) -> None:
+    assert not asks_market_reaction(question)

@@ -4,6 +4,8 @@ from decimal import Decimal
 from uuid import uuid4
 
 import httpx
+import psycopg
+import pytest
 from economy import FakeModels, document
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 
@@ -12,6 +14,7 @@ from economy_flow_rag.database import migrate
 from economy_flow_rag.document_ingestion import publish_document
 from economy_flow_rag.documents import Instrument
 from economy_flow_rag.domain import Evidence, HistoryMessage
+from economy_flow_rag.generation import GenerationError
 from economy_flow_rag.issues import link_issue
 from economy_flow_rag.market_data import Bar, save_bars, save_calendar
 from economy_flow_rag.models import AnswerDraft, CitationDraft, Preferences
@@ -38,6 +41,17 @@ class Models(FakeModels):
 
 class Generator:
     status = "answered"
+    selected: list[str] | None = None
+    fail_selection = False
+
+    def __init__(self) -> None:
+        self.offered: list[dict[str, str]] = []
+
+    async def select_events(self, question: str, events: dict[str, str]) -> list[str]:
+        self.offered.append(events)
+        if self.fail_selection:
+            raise GenerationError("selection failed")
+        return list(events) if self.selected is None else self.selected
 
     async def resolve(self, question: str, history: list[HistoryMessage]) -> str:
         return question
@@ -157,3 +171,107 @@ async def test_missing_prices_are_null_and_abstention_has_no_moves(empty_schema:
         generator.status = "insufficient_evidence"
         _, abstained = await ask(client)
         assert "market_moves" not in abstained and "거래일" not in abstained["answer"]
+
+
+async def test_server_answers_a_market_reaction_question_the_model_abstained_on(
+    empty_schema: str,
+) -> None:
+    issue_id = await seed(empty_schema)
+    generator = Generator()
+    generator.status = "insufficient_evidence"
+    async for client in client_for(empty_schema, generator):
+        _, answer = await ask(client, question="애플 10-Q 이후 주가는 어땠어?")
+        assert answer["status"] == "answered"
+        assert generator.offered == [{issue_id: "Apple 10-Q (2026-01-17)"}]
+        assert answer["answer"].startswith("- Apple 10-Q: 2026-01-17 [")
+        assert [item["source_url"] for item in answer["citations"]] == ["https://www.sec.gov/a.htm"]
+        moves = answer["market_moves"]
+        assert [Decimal(move["excess_pct_point"]) for move in moves] == [8, -15, 10]
+        assert "인과관계를 뜻하지 않습니다" in answer["answer"]
+
+
+async def test_server_keeps_the_abstention_when_no_event_fits(
+    empty_schema: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    issue_id = await seed(empty_schema)
+    generator = Generator()
+    generator.status = "insufficient_evidence"
+    async for client in client_for(empty_schema, generator):
+        _, unrelated = await ask(client, question="애플 10-Q 요약해줘")
+        assert generator.offered == []
+        generator.selected = []
+        _, unchosen = await ask(client, question="애플 10-Q 이후 주가는 어땠어?")
+        generator.selected = ["not-offered"]
+        _, unknown = await ask(client, question="애플 10-Q 이후 주가는 어땠어?")
+        generator.selected = None
+        generator.fail_selection = True
+        _, failed = await ask(client, question="애플 10-Q 이후 주가는 어땠어?")
+        assert "select_events_failed" in caplog.messages
+        generator.fail_selection = False
+        _, other = await ask(
+            client, question="애플 10-Q 이후 주가는 어땠어?", issue_id=str(uuid4())
+        )
+        _, named = await ask(client, question="애플 10-Q 이후 주가는 어땠어?", issue_id=issue_id)
+        assert named["status"] == "answered"
+        for result in (unrelated, unchosen, unknown, failed, other):
+            assert result["status"] == "insufficient_evidence"
+            assert "market_moves" not in result and result["citations"] == []
+
+
+async def test_server_never_answers_advice_or_a_reaction_only_in_the_rewritten_query(
+    empty_schema: str,
+) -> None:
+    await seed(empty_schema)
+
+    class Rewriting(Generator):
+        async def resolve(self, question: str, history: list[HistoryMessage]) -> str:
+            return f"{question} 애플 주가 상승"
+
+    generator = Rewriting()
+    generator.status = "insufficient_evidence"
+    async for client in client_for(empty_schema, generator):
+        questions = ("그럼 애플은?", "그럼 지금 애플 사야 해?", "애플 주가 올랐는데 지금 매수해?")
+        for question in questions:
+            _, result = await ask(client, question=question)
+            assert result["status"] == "insufficient_evidence", question
+        assert generator.offered == []
+
+
+async def test_server_answer_carries_only_the_chosen_issue_moves(empty_schema: str) -> None:
+    await seed(empty_schema)
+    async with await psycopg.AsyncConnection.connect(empty_schema) as connection:
+        row = await (await connection.execute("SELECT version_id FROM issue_documents")).fetchone()
+    assert row
+    amended = await link_issue(
+        empty_schema,
+        issue_key="sec:2",
+        occurred_on=date(2026, 1, 21),
+        title="[기재정정] Apple 10-Q",
+        origin="disclosure",
+        version_id=str(row[0]),
+        instruments=[APPLE],
+    )
+    generator = Generator()
+    generator.status = "insufficient_evidence"
+    generator.selected = [amended]
+    async for client in client_for(empty_schema, generator):
+        _, answer = await ask(client, question="애플 10-Q 정정 뒤 주가는 어땠어?")
+        assert answer["answer"].startswith("- (기재정정) Apple 10-Q: 2026-01-21 [")
+        assert {move["issue_id"] for move in answer["market_moves"]} == {amended}
+
+
+async def test_named_issue_is_cited_from_its_own_document(empty_schema: str) -> None:
+    issue_id = await seed(empty_schema)
+    other = document(
+        "Apple 10-Q 이후 주가 분석 메모입니다.",
+        source_url="https://example.org/memo",
+        source_type="manual_html",
+        provider="manual",
+        language="ko",
+    )
+    await publish_document(empty_schema, Models(), other)
+    generator = Generator()
+    generator.status = "insufficient_evidence"
+    async for client in client_for(empty_schema, generator):
+        _, answer = await ask(client, question="애플 10-Q 이후 주가는 어땠어?", issue_id=issue_id)
+        assert [item["source_url"] for item in answer["citations"]] == ["https://www.sec.gov/a.htm"]
