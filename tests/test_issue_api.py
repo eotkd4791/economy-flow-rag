@@ -12,6 +12,7 @@ from economy_flow_rag.database import migrate
 from economy_flow_rag.document_ingestion import publish_document
 from economy_flow_rag.documents import Instrument
 from economy_flow_rag.domain import Evidence, HistoryMessage
+from economy_flow_rag.generation import GenerationError
 from economy_flow_rag.issues import link_issue
 from economy_flow_rag.market_data import Bar, save_bars, save_calendar
 from economy_flow_rag.models import AnswerDraft, CitationDraft, Preferences
@@ -38,6 +39,17 @@ class Models(FakeModels):
 
 class Generator:
     status = "answered"
+    selected: list[str] | None = None
+    fail_selection = False
+
+    def __init__(self) -> None:
+        self.offered: list[dict[str, str]] = []
+
+    async def select_events(self, question: str, events: dict[str, str]) -> list[str]:
+        self.offered.append(events)
+        if self.fail_selection:
+            raise GenerationError("selection failed")
+        return list(events) if self.selected is None else self.selected
 
     async def resolve(self, question: str, history: list[HistoryMessage]) -> str:
         return question
@@ -157,3 +169,58 @@ async def test_missing_prices_are_null_and_abstention_has_no_moves(empty_schema:
         generator.status = "insufficient_evidence"
         _, abstained = await ask(client)
         assert "market_moves" not in abstained and "거래일" not in abstained["answer"]
+
+
+async def test_server_answers_a_market_reaction_question_the_model_abstained_on(
+    empty_schema: str,
+) -> None:
+    issue_id = await seed(empty_schema)
+    generator = Generator()
+    generator.status = "insufficient_evidence"
+    async for client in client_for(empty_schema, generator):
+        _, answer = await ask(client, question="애플 10-Q 이후 주가는 어땠어?")
+        assert answer["status"] == "answered"
+        assert generator.offered == [{issue_id: "Apple 10-Q (2026-01-17)"}]
+        assert answer["answer"].startswith("- Apple 10-Q: 2026-01-17 [")
+        assert [item["source_url"] for item in answer["citations"]] == ["https://www.sec.gov/a.htm"]
+        moves = answer["market_moves"]
+        assert [Decimal(move["excess_pct_point"]) for move in moves] == [8, -15, 10]
+        assert "인과관계를 뜻하지 않습니다" in answer["answer"]
+
+
+async def test_server_keeps_the_abstention_when_no_event_fits(empty_schema: str) -> None:
+    await seed(empty_schema)
+    generator = Generator()
+    generator.status = "insufficient_evidence"
+    async for client in client_for(empty_schema, generator):
+        _, unrelated = await ask(client, question="애플 10-Q 요약해줘")
+        assert generator.offered == []
+        generator.selected = []
+        _, unchosen = await ask(client, question="애플 10-Q 이후 주가는 어땠어?")
+        generator.selected = ["not-offered"]
+        _, unknown = await ask(client, question="애플 10-Q 이후 주가는 어땠어?")
+        generator.selected = None
+        generator.fail_selection = True
+        _, failed = await ask(client, question="애플 10-Q 이후 주가는 어땠어?")
+        for result in (unrelated, unchosen, unknown, failed):
+            assert result["status"] == "insufficient_evidence"
+            assert "market_moves" not in result and result["citations"] == []
+
+
+async def test_server_never_answers_advice_or_a_reaction_only_in_the_rewritten_query(
+    empty_schema: str,
+) -> None:
+    await seed(empty_schema)
+
+    class Rewriting(Generator):
+        async def resolve(self, question: str, history: list[HistoryMessage]) -> str:
+            return f"{question} 애플 주가 상승"
+
+    generator = Rewriting()
+    generator.status = "insufficient_evidence"
+    async for client in client_for(empty_schema, generator):
+        questions = ("그럼 애플은?", "그럼 지금 애플 사야 해?", "애플 주가 올랐는데 지금 매수해?")
+        for question in questions:
+            _, result = await ask(client, question=question)
+            assert result["status"] == "insufficient_evidence", question
+        assert generator.offered == []

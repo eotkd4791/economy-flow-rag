@@ -21,7 +21,13 @@ class AnswerGenerator(Protocol):
     ) -> AnswerDraft: ...
 
 
-class Generator(QuestionResolver, AnswerGenerator, Protocol): ...
+class EventSelector(Protocol):
+    async def select_events(self, question: str, events: dict[str, str]) -> list[str]:
+        """The ids, among `events` (id to label), of the events the question asks about."""
+        ...
+
+
+class Generator(QuestionResolver, AnswerGenerator, EventSelector, Protocol): ...
 
 
 Retriever = Callable[[str, MessageInput, date], Awaitable[list[Evidence]]]

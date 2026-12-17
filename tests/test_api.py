@@ -39,6 +39,9 @@ class ControlledGenerator:
         self.release = asyncio.Event()
         self.calls = 0
 
+    async def select_events(self, question: str, events: dict[str, str]) -> list[str]:
+        return []
+
     async def resolve(self, question: str, history: list[HistoryMessage]) -> str:
         self.seen_history.append(history)
         return question

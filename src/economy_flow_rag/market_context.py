@@ -1,5 +1,6 @@
 """Server-computed price moves for the issues behind an answer; the model never writes them."""
 
+import re
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
@@ -11,6 +12,16 @@ from economy_flow_rag.models import MessageInput
 from economy_flow_rag.settings import Settings
 
 MOVES_HEADING = "저장된 시세로 계산한 이슈 전후 등락 (인과관계를 뜻하지 않습니다):"
+REACTION = re.compile(r"어땠|어떘|반응|주가|등락|올랐|오른|떨어|내렸|상승|하락|움직")
+ADVICE = re.compile(r"사야|살까|사도|매수|팔아|팔까|팔지|매도|투자해")
+
+
+def asks_market_reaction(question: str) -> bool:
+    """Whether the question asks how prices moved, the only kind the server answers itself.
+
+    A question that also asks whether to buy or sell is never one: that stays an abstention.
+    """
+    return bool(REACTION.search(question)) and not ADVICE.search(question)
 
 
 def model_text(answer: str) -> str:

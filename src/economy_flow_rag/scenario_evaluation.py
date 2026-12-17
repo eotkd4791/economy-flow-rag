@@ -119,6 +119,9 @@ class RetrievalOnly:
     async def resolve(self, question: str, history: list[HistoryMessage]) -> str:
         return question
 
+    async def select_events(self, question: str, events: dict[str, str]) -> list[str]:
+        return []
+
     async def answer(
         self,
         question: str,
