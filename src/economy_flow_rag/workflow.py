@@ -36,21 +36,30 @@ async def reaction_answer(
     query: str,
     message: MessageInput,
     documents: list[Evidence],
-) -> ValidatedAnswer | None:
+) -> tuple[ValidatedAnswer, set[str]] | None:
     """An answer the server writes when the model abstained on how prices moved after events.
 
     The excerpts document the events but not the moves, which only the server computes, so a
     model following the evidence rule abstains. The model only picks which events the question
     means; the lines, citations and moves are the server's. The reaction check reads the user's
-    own words, not the rewritten query, which can add price terms from the history.
+    own words, not the rewritten query, which can add price terms from the history. Returns the
+    answer with the chosen issue ids, the only issues whose moves it may carry.
     """
     if not asks_market_reaction(message.question):
         return None
+    linked_only = message.model_copy(update={"issue_id": None})
+    wanted = str(message.issue_id) if message.issue_id else None
     events: dict[str, tuple[Evidence, MarketMove]] = {}
     for item in documents:
-        for move in await market_context(message, [item]):
-            if move.unavailable_reason is None and move.issue_id and move.issue_id not in events:
-                events[move.issue_id] = (item, move)
+        for move in await market_context(linked_only, [item]):
+            key = move.issue_id
+            if (
+                move.unavailable_reason is None
+                and key
+                and key not in events
+                and wanted in (None, key)
+            ):
+                events[key] = (item, move)
     if not events:
         return None
     try:
@@ -58,15 +67,16 @@ async def reaction_answer(
             query,
             {key: f"{move.issue_title} ({move.issue_date})" for key, (_, move) in events.items()},
         )
-    except GenerationError:
+    except GenerationError as error:
+        logger.warning("select_events_failed", extra={"stage": type(error).__name__})
         return None
     lines: list[str] = []
     citations: list[dict[str, str]] = []
-    for key in dict.fromkeys(chosen):
-        if key not in events:
-            continue
+    kept = [key for key in dict.fromkeys(chosen) if key in events]
+    for key in kept:
         item, move = events[key]
-        lines.append(f"- {move.issue_title}: {move.issue_date} [{item.chunk_id}]")
+        title = (move.issue_title or "").replace("[", "(").replace("]", ")")
+        lines.append(f"- {title}: {move.issue_date} [{item.chunk_id}]")
         quote = next(
             (line.strip() for line in item.content.splitlines() if len(line.strip()) >= 4),
             " ".join(item.content.split()),
@@ -74,9 +84,10 @@ async def reaction_answer(
         citations.append({"chunk_id": item.chunk_id, "quote": quote[:300]})
     if not lines:
         return None
-    return validate_answer(
+    answer = validate_answer(
         {"status": "answered", "answer": "\n".join(lines), "citations": citations}, documents
     )
+    return (answer, set(kept)) if answer else None
 
 
 def build_workflow(
@@ -139,17 +150,16 @@ def build_workflow(
             result = ValidatedAnswer(
                 status="insufficient_evidence", answer=ABSTENTION, citations=[]
             )
+        chosen: set[str] | None = None
         if market_context and result["status"] == "insufficient_evidence" and documents:
-            result = (
-                await reaction_answer(
-                    generator,
-                    market_context,
-                    state["query"],
-                    MessageInput.model_validate(state["message"]),
-                    documents,
-                )
-                or result
-            )
+            if fallback := await reaction_answer(
+                generator,
+                market_context,
+                state["query"],
+                MessageInput.model_validate(state["message"]),
+                documents,
+            ):
+                result, chosen = fallback
         request_id = str(state["message"]["request_id"])
         response: AnswerPayload = {**result, "request_id": request_id}
         if market_context and response["status"] == "answered":
@@ -158,6 +168,8 @@ def build_workflow(
                 MessageInput.model_validate(state["message"]),
                 [item for item in documents if item.chunk_id in cited],
             )
+            if chosen is not None:
+                moves = [move for move in moves if move.issue_id in chosen]
             if moves:
                 response["answer"] += "\n\n" + describe_moves(moves)
                 response["market_moves"] = [move.model_dump(mode="json") for move in moves]
