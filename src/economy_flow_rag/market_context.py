@@ -15,27 +15,54 @@ MOVES_HEADING = "저장된 시세로 계산한 이슈 전후 등락 (인과관�
 STOCKS = re.compile(
     r"주가|주식|증시|코스피|코스닥|나스닥|종목|시가총액|(\S+)주(?=[는가들의도를은]|\s|\?|$)"
 )
-NOT_STOCKS = {"지난", "이번", "다음", "매", "금", "전", "한", "두", "몇"}
+NOT_STOCKS = {
+    "지난",
+    "이번",
+    "다음",
+    "저번",
+    "요번",
+    "매",
+    "금",
+    "전",
+    "한",
+    "두",
+    "몇",
+    "주",
+    "제",
+}
 REACTION = re.compile(r"어땠|어떘|반응|등락|올랐|오른|떨어|내렸|상승|하락|움직|변했|수익률")
 ADVICE = re.compile(
     r"사야|살까|사도|사는\s*게|매수|매입|팔아|팔까|팔지|파는\s*게|매도|투자할|투자해|담아|담을|"
-    r"들어가|손절|익절|보유|추천|해야|buy|sell|hold|should",
+    r"들어가|손절|익절|보유|추천|해야|\b(?:buy|sell|hold|should)\b",
     re.IGNORECASE,
 )
+INTENT = re.compile(r"까\s*(?:[?.!]|$)|돼\s*(?:[?.!]|$)|될지|만\s*해|기회|괜찮", re.MULTILINE)
 
 
 def asks_market_reaction(question: str) -> bool:
     """Whether the question asks how stock prices moved, the only kind the server answers itself.
 
-    It must name stocks (주가, 주식, a sector such as 반도체주) and a move (어땠, 올랐, 하락, ...),
-    and must not ask whether to buy, sell or hold: that stays an abstention. Over-matching is the
-    model's to catch: `select_events` returns no events for such a question.
+    It must name stocks (주가, 주식, a sector such as 반도체주) and a past move (어땠, 올랐, ...).
+    Advice words and the sentence endings of intent or forecast (~ㄹ까, ~돼, ~만해, 기회) keep
+    the abstention, since word lists alone never cover every way to ask whether to buy. Asking
+    by company or index name (하이닉스는, KOSPI는) is not recognized and also abstains.
+    Over-matching is the model's to catch: `select_events` returns no events for such a question.
     """
     names_stocks = any(
-        match.group(1) is None or match.group(1) not in NOT_STOCKS
+        match.group(1) is None
+        or not (
+            match.group(1) in NOT_STOCKS
+            or match.group(1).endswith("째")
+            or match.group(1).isdigit()
+        )
         for match in STOCKS.finditer(question)
     )
-    return names_stocks and bool(REACTION.search(question)) and not ADVICE.search(question)
+    return (
+        names_stocks
+        and bool(REACTION.search(question))
+        and not ADVICE.search(question)
+        and not INTENT.search(question)
+    )
 
 
 def model_text(answer: str) -> str:
