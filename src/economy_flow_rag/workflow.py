@@ -36,6 +36,7 @@ async def reaction_answer(
     query: str,
     message: MessageInput,
     documents: list[Evidence],
+    as_of: date,
 ) -> tuple[ValidatedAnswer, set[str]] | None:
     """An answer the server writes when the model abstained on how prices moved after events.
 
@@ -51,7 +52,7 @@ async def reaction_answer(
     wanted = str(message.issue_id) if message.issue_id else None
     events: dict[str, tuple[Evidence, MarketMove]] = {}
     for item in documents:
-        for move in await market_context(linked_only, [item]):
+        for move in await market_context(linked_only, [item], as_of):
             key = move.issue_id
             if (
                 move.unavailable_reason is None
@@ -158,6 +159,7 @@ def build_workflow(
                 state["query"],
                 MessageInput.model_validate(state["message"]),
                 documents,
+                date.fromisoformat(state["as_of"]),
             ):
                 result, chosen = fallback
         request_id = str(state["message"]["request_id"])
@@ -167,6 +169,7 @@ def build_workflow(
             moves = await market_context(
                 MessageInput.model_validate(state["message"]),
                 [item for item in documents if item.chunk_id in cited],
+                date.fromisoformat(state["as_of"]),
             )
             if chosen is not None:
                 moves = [move for move in moves if move.issue_id in chosen]
