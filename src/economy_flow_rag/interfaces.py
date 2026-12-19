@@ -33,7 +33,7 @@ class Generator(QuestionResolver, AnswerGenerator, EventSelector, Protocol): ...
 Retriever = Callable[[str, MessageInput, date], Awaitable[list[Evidence]]]
 
 
-MarketContext = Callable[[MessageInput, list[Evidence]], Awaitable[list[MarketMove]]]
+MarketContext = Callable[[MessageInput, list[Evidence], date], Awaitable[list[MarketMove]]]
 
 
 class EmbeddingIdentity(Protocol):
