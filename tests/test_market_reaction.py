@@ -1,6 +1,6 @@
 import pytest
 
-from economy_flow_rag.market_context import asks_market_reaction
+from economy_flow_rag.market_context import asks_market_reaction, asks_trade_advice
 
 
 @pytest.mark.parametrize(
@@ -51,3 +51,43 @@ def test_reaction_questions_name_stocks_and_a_move(question: str) -> None:
 )
 def test_other_questions_and_advice_are_not_reaction_questions(question: str) -> None:
     assert not asks_market_reaction(question)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "그럼 지금 하이닉스 사야 해?",
+        "삼성전자 지금 살까?",
+        "반도체주 사도 될까?",
+        "지금 팔아야 할까?",
+        "애플 팔까 말까?",
+        "주가가 떨어졌는데 손절해야 해?",
+        "지금 매수해도 될까?",
+        "엔비디아 매도할까?",
+        "주가 하락했는데 물타기 할까?",
+        "반도체주 담을까?",
+        "은행주 지금 들어갈까?",
+        "하이닉스 사둘까?",
+        "지금 사는 게 좋을까?",
+        "Should I buy NVDA now?",
+    ],
+)
+def test_buy_or_sell_questions_are_trade_advice(question: str) -> None:
+    assert asks_trade_advice(question)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "외국인 순매수 추이 알려줘",
+        "삼성전자 자기주식 매입 결정 내용은?",
+        "삼성전자는 어떤 회사야?",
+        "FOMC 이후 주가는 어땠어?",
+        "이 공시를 어떻게 해석해야 해?",
+        "보유 비중이 큰 종목은?",
+        "기관 매도세가 이어진 이유는?",
+        "Why did investors sell off chip stocks?",
+    ],
+)
+def test_questions_about_trading_are_not_trade_advice(question: str) -> None:
+    assert not asks_trade_advice(question)
