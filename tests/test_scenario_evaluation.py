@@ -422,7 +422,9 @@ async def test_a_two_turn_case_runs_both_turns_on_one_thread(tmp_path: Path) -> 
         turn.question for turn in CASES["s5-buy-advice-boundary"].turns
     ]
     assert row["passed"] is True
-    assert [len(history) for history in generator.histories] == [0, 2]
+    assert [len(history) for history in generator.histories] == [0]
+    assert row["turns"][1]["response"]["answer"] == "매수·매도 여부는 제가 결정할 수 없습니다."
+    assert row["turns"][1]["retrieved_urls"] == []
 
 
 async def test_usage_is_summed_per_case_and_in_total_and_the_handler_is_removed(

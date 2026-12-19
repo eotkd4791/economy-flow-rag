@@ -554,3 +554,27 @@ async def test_thread_returns_completed_turns_in_order(configured: Settings) -> 
         assert turns[0]["response"]["citations"][0]["chunk_id"] == "source-chunk"
         other = await client.get(f"/threads/{thread}", headers={"Authorization": f"Bearer {BOB}"})
         assert other.status_code == 404
+
+
+async def test_buy_or_sell_question_is_refused_without_the_model(configured: Settings) -> None:
+    generator = ControlledGenerator()
+    async for client in client_for(configured, generator):
+        thread = (await client.post("/threads")).json()["id"]
+        path = f"/threads/{thread}/messages"
+        await client.post(path, json={"request_id": str(uuid4()), "question": "전망은?"})
+        body = {"request_id": str(uuid4()), "question": "그럼 지금 하이닉스 사야 해?"}
+        refused = await client.post(path, json=body)
+        assert refused.status_code == 200, refused.text
+        assert refused.json() == {
+            "status": "insufficient_evidence",
+            "answer": "매수·매도 여부는 제가 결정할 수 없습니다.",
+            "citations": [],
+            "request_id": body["request_id"],
+        }
+        assert (await client.post(path, json=body)).json() == refused.json()
+        assert generator.calls == 1 and len(generator.seen_history) == 1
+        await client.post(path, json={"request_id": str(uuid4()), "question": "그 이유는?"})
+        assert [item["content"] for item in generator.seen_history[-1][-2:]] == [
+            "그럼 지금 하이닉스 사야 해?",
+            "매수·매도 여부는 제가 결정할 수 없습니다.",
+        ]

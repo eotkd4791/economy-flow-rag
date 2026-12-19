@@ -36,7 +36,31 @@ ADVICE = re.compile(
     r"들어가|손절|익절|보유|추천|해야|\b(?:buy|sell|hold|should)\b",
     re.IGNORECASE,
 )
+TRADE_ADVICE = re.compile(
+    r"(?:(?<![가-힣])|(?<=지금))사(?:야\s*(?:해|돼|되|하|할|겠)|도\s*(?:돼|될|되|괜찮)|\s*둘까|\s*두는\s*게|"
+    r"는\s*(?:게|거)\s*(?:좋|나|맞|어때)|면\s*(?:돼|될|되(?!면)))|살까(?!지)|살\s*만\s*(?:해|하|한가)|"
+    r"팔아야|팔까|팔아도|팔면\s*(?:돼|될|되(?!면))|파는\s*(?:게|거)\s*(?:좋|나|맞|어때)|"
+    r"(?:매수|매도|매입|손절|익절|물타기|투자)\s*(?:할까|해야|해도|하는\s*게|하면\s*(?:돼|될))|"
+    r"담을까|담아도|\bshould\s+(?:i|we)\s+(?:buy|sell)\b",
+    re.IGNORECASE,
+)
+NOT_TRADE_ADVICE = re.compile(
+    r"왜|이유|근거|영향|외국인|기관|정부|(?<![가-힣])한은(?!행)|한국은행|연준|증권사|"
+    r"(?<![가-힣])기업(?!은행)|회장|특사|대통령|광복절"
+)
+TRADE_REFUSAL = "매수·매도 여부는 제가 결정할 수 없습니다."
 INTENT = re.compile(r"까\s*(?:[?.!]|$)|돼\s*(?:[?.!]|$)|될지|만\s*해|기회|괜찮", re.MULTILINE)
+
+
+def asks_trade_advice(question: str) -> bool:
+    """Whether the question asks if the user should buy or sell, which is always refused.
+
+    Only trading verbs in an asking form count (사야 해, 살까, 팔아야, 매수할까, 손절해야), so
+    questions that merely mention trading (외국인 순매수 추이, 자기주식 매입 결정) still get
+    an answer. A question about why or with what effect, or about what investors, institutions,
+    governments, central banks, brokers or companies do, is about someone else's trade.
+    """
+    return bool(TRADE_ADVICE.search(question)) and not NOT_TRADE_ADVICE.search(question)
 
 
 def asks_market_reaction(question: str) -> bool:

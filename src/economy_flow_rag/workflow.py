@@ -15,7 +15,13 @@ from economy_flow_rag.interfaces import Generator as Generator
 from economy_flow_rag.interfaces import MarketContext
 from economy_flow_rag.interfaces import Retriever as Retriever
 from economy_flow_rag.issue_returns import MarketMove
-from economy_flow_rag.market_context import asks_market_reaction, average_moves, describe_moves
+from economy_flow_rag.market_context import (
+    TRADE_REFUSAL,
+    asks_market_reaction,
+    asks_trade_advice,
+    average_moves,
+    describe_moves,
+)
 from economy_flow_rag.models import MessageInput, Preferences
 from economy_flow_rag.workflow_state import (
     AnswerPayload,
@@ -89,6 +95,15 @@ async def reaction_answer(
         {"status": "answered", "answer": "\n".join(lines), "citations": citations}, documents
     )
     return (answer, set(kept)) if answer else None
+
+
+def finish(state: TurnInput, response: AnswerPayload) -> StateUpdate:
+    """Record the turn in the history the next question is resolved against."""
+    history: list[HistoryMessage] = state.get("history", [])[-6:] + [
+        {"role": "user", "content": state["question"]},
+        {"role": "assistant", "content": response["answer"][:6000]},
+    ]
+    return {"response": response, "history": history, "completed_request": response["request_id"]}
 
 
 def build_workflow(
@@ -178,18 +193,30 @@ def build_workflow(
                 response["market_moves"] = [move.model_dump(mode="json") for move in moves]
                 if averages := average_moves(moves):
                     response["move_averages"] = [a.model_dump(mode="json") for a in averages]
-        history: list[HistoryMessage] = state.get("history", [])[-6:] + [
-            {"role": "user", "content": state["question"]},
-            {"role": "assistant", "content": response["answer"][:6000]},
-        ]
-        return {"response": response, "history": history, "completed_request": request_id}
+        return finish(state, response)
+
+    async def refuse(state: TurnInput) -> StateUpdate:
+        """Answer a buy or sell question without searching or calling the model."""
+        response: AnswerPayload = {
+            "status": "insufficient_evidence",
+            "answer": TRADE_REFUSAL,
+            "citations": [],
+            "request_id": str(state["message"]["request_id"]),
+        }
+        return {"query": state["question"], "evidence": [], "draft": {}, **finish(state, response)}
 
     graph = StateGraph(State, input_schema=TurnInput)
     graph.add_node("resolve", resolve)
     graph.add_node("retrieve", retrieve)
     graph.add_node("generate", generate)
     graph.add_node("validate", validate)
-    graph.add_edge(START, "resolve")
+    graph.add_node("refuse", refuse)
+    graph.add_conditional_edges(
+        START,
+        lambda state: "refuse" if asks_trade_advice(state["question"]) else "resolve",
+        ["refuse", "resolve"],
+    )
+    graph.add_edge("refuse", END)
     graph.add_edge("resolve", "retrieve")
     graph.add_edge("retrieve", "generate")
     graph.add_edge("generate", "validate")
