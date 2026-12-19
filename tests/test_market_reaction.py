@@ -75,6 +75,12 @@ def test_other_questions_and_advice_are_not_reaction_questions(question: str) ->
         "하이닉스 사는 거 어때?",
         "삼성전자 살 만해?",
         "Should we buy NVDA?",
+        "기업은행 살까?",
+        "신한은행 주식 살까?",
+        "대기업 주식 사도 될까?",
+        "Should I buy bonds before the Fed cuts?",
+        "지금사야 해?",
+        "삼성전자 지금사도 될까?",
     ],
 )
 def test_buy_or_sell_questions_are_trade_advice(question: str) -> None:
@@ -105,6 +111,9 @@ def test_buy_or_sell_questions_are_trade_advice(question: str) -> None:
         "국민연금은 몇 살까지 받아?",
         "정년 연장되면 몇 살까지 일해?",
         "하이닉스는 어떤 회사야 하는 일이 뭐야?",
+        "이재용 회장 사면 될까?",
+        "이재용 사면되면 삼성전자 주가 오를까?",
+        "광복절 특사로 사면 되나?",
     ],
 )
 def test_questions_about_trading_are_not_trade_advice(question: str) -> None:
