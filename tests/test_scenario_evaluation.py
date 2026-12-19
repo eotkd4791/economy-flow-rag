@@ -492,3 +492,24 @@ async def test_without_a_generator_usage_is_zero(tmp_path: Path) -> None:
     )
     zero = {"calls": 0, "input_tokens": 0, "output_tokens": 0}
     assert result["results"][0]["usage"] == zero and result["usage"] == zero
+
+
+async def test_moves_never_use_prices_from_or_after_the_question_day(tmp_path: Path) -> None:
+    result = await evaluate_scenarios(
+        settings(),
+        subset(tmp_path, "s3-kr-us-rates-and-fx"),
+        tmp_path / "out.json",
+        Scripted([FED], "FOMC는 금리를 유지했다."),
+        WORLD,
+        Models("The Committee decided"),
+        pause=0,
+    )
+    (row,) = result["results"]
+    response = row["turns"][0]["response"]
+    as_of = row["as_of"]
+    assert [move["horizon"] for move in response["market_moves"]] == [1, 5, 20]
+    assert all(
+        move["end_date"] is None or move["end_date"] < as_of for move in response["market_moves"]
+    )
+    assert response["market_moves"][2]["unavailable_reason"] == "not_yet_available"
+    assert "2026-03-03" not in response["answer"]

@@ -92,11 +92,15 @@ def compute_moves(
 
 
 async def load_moves(
-    dsn: str, issue_date: date, instrument: str, provider: str
+    dsn: str, issue_date: date, instrument: str, provider: str, through: date
 ) -> list[MarketMove]:
-    """Compute from stored bars, using only sessions inside a successfully collected range."""
+    """Compute from stored bars, using only sessions inside a successfully collected range.
+
+    No session after `through` is read, so a horizon that ends later is not yet available.
+    """
     market = instrument.split(":")[0]
-    start, end = issue_date - timedelta(days=30), issue_date + timedelta(days=60)
+    start = issue_date - timedelta(days=30)
+    end = min(issue_date + timedelta(days=60), through)
     async with await psycopg.AsyncConnection.connect(dsn) as connection:
         cursor = await connection.execute(
             "SELECT start_date, end_date FROM market_coverage "
@@ -104,7 +108,7 @@ async def load_moves(
             (provider, market),
         )
         ranges = await cursor.fetchall()
-        if ranges and issue_date > max(through for _, through in ranges):
+        if issue_date > through or (ranges and issue_date > max(last for _, last in ranges)):
             return [
                 MarketMove(
                     instrument=instrument,

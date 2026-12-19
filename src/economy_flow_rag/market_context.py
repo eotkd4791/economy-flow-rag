@@ -1,7 +1,7 @@
 """Server-computed price moves for the issues behind an answer; the model never writes them."""
 
 import re
-from datetime import date
+from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
 from economy_flow_rag.domain import Evidence
@@ -95,7 +95,9 @@ def model_text(answer: str) -> str:
 
 
 def stored_market_context(settings: Settings) -> MarketContext:
-    async def context(message: MessageInput, cited: list[Evidence]) -> list[MarketMove]:
+    async def context(
+        message: MessageInput, cited: list[Evidence], as_of: date
+    ) -> list[MarketMove]:
         versions = [item.document_version_id for item in cited if item.document_version_id]
         issue_id = str(message.issue_id) if message.issue_id else None
         if not issue_id and not versions:
@@ -116,6 +118,7 @@ def stored_market_context(settings: Settings) -> MarketContext:
                     issue.occurred_on,
                     instrument,
                     providers[instrument.split(":")[0]],
+                    as_of - timedelta(days=1),
                 ):
                     moves.append(
                         move.model_copy(
